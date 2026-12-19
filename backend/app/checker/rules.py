@@ -1010,12 +1010,65 @@ def _is_term_exempt(pattern: re.Pattern[str], approved_combined: str) -> bool:
     return bool(approved_combined and pattern.search(approved_combined))
 
 
+def _append_banned_claim_findings(
+    raw_text: str,
+    panel: PanelLocation,
+    location_hint: str,
+    approved_combined: str,
+    findings: list[FindingDTO],
+) -> bool:
+    """Append Rule 3.2/3.3 findings for banned terms in raw_text. Returns True if any matched."""
+    panel_str = _panel_label(panel)
+    flagged = False
+
+    for term_label, pattern in _BANNED_MEDICAL_PATTERNS:
+        match = pattern.search(raw_text)
+        if match and not _is_term_exempt(pattern, approved_combined):
+            flagged = True
+            findings.append(
+                FindingDTO(
+                    rule_id="3.2",
+                    error_type="BANNED_MEDICAL_CLAIM",
+                    severity=FindingSeverity.ERROR,
+                    panel=panel,
+                    location_hint=location_hint,
+                    detail=(
+                        f"Rule 3.2 (also Rule 3.1): {panel_str} uses prohibited medical/"
+                        f"therapeutic word '{match.group(0)}' (rule term: '{term_label}') "
+                        f"in claim '{raw_text}'."
+                    ),
+                )
+            )
+
+    for term_label, pattern in _BANNED_ABSOLUTE_PATTERNS:
+        match = pattern.search(raw_text)
+        if match and not _is_term_exempt(pattern, approved_combined):
+            flagged = True
+            findings.append(
+                FindingDTO(
+                    rule_id="3.3",
+                    error_type="BANNED_ABSOLUTE_CLAIM",
+                    severity=FindingSeverity.ERROR,
+                    panel=panel,
+                    location_hint=location_hint,
+                    detail=(
+                        f"Rule 3.3 (also Rule 3.1): {panel_str} uses prohibited absolute/"
+                        f"guarantee term '{match.group(0)}' (rule term: '{term_label}') "
+                        f"in claim '{raw_text}'."
+                    ),
+                )
+            )
+
+    return flagged
+
+
 def evaluate_claims_deterministic(
     extracted: ExtractedPackData,
     product_master: ProductMasterSnapshot,
 ) -> tuple[list[FindingDTO], list[ExtractedClaim]]:
     """Evaluate exact Rule 3.1 matches, Rule 3.2 medical bans, and Rule 3.3 absolute bans.
 
+    Also scans any non-master variant_front subtitle for Rule 3.2/3.3 banned terms.
     Returns (deterministic_findings, unmatched_claims_requiring_semantic_check).
     """
     approved_norms = {normalize_claim(c) for c in product_master.approved_claims if c.strip()}
@@ -1043,48 +1096,30 @@ def evaluate_claims_deterministic(
             continue
 
         panel_str = _panel_label(claim.panel)
-        flagged_banned = False
-
-        for term_label, pattern in _BANNED_MEDICAL_PATTERNS:
-            match = pattern.search(raw_text)
-            if match and not _is_term_exempt(pattern, approved_combined):
-                flagged_banned = True
-                findings.append(
-                    FindingDTO(
-                        rule_id="3.2",
-                        error_type="BANNED_MEDICAL_CLAIM",
-                        severity=FindingSeverity.ERROR,
-                        panel=claim.panel,
-                        location_hint=f"{panel_str} claim",
-                        detail=(
-                            f"Rule 3.2 (also Rule 3.1): {panel_str} uses prohibited medical/"
-                            f"therapeutic word '{match.group(0)}' (rule term: '{term_label}') "
-                            f"in claim '{raw_text}'."
-                        ),
-                    )
-                )
-
-        for term_label, pattern in _BANNED_ABSOLUTE_PATTERNS:
-            match = pattern.search(raw_text)
-            if match and not _is_term_exempt(pattern, approved_combined):
-                flagged_banned = True
-                findings.append(
-                    FindingDTO(
-                        rule_id="3.3",
-                        error_type="BANNED_ABSOLUTE_CLAIM",
-                        severity=FindingSeverity.ERROR,
-                        panel=claim.panel,
-                        location_hint=f"{panel_str} claim",
-                        detail=(
-                            f"Rule 3.3 (also Rule 3.1): {panel_str} uses prohibited absolute/"
-                            f"guarantee term '{match.group(0)}' (rule term: '{term_label}') "
-                            f"in claim '{raw_text}'."
-                        ),
-                    )
-                )
+        flagged_banned = _append_banned_claim_findings(
+            raw_text,
+            claim.panel,
+            f"{panel_str} claim",
+            approved_combined,
+            findings,
+        )
 
         if not flagged_banned:
             unmatched_claims.append(ExtractedClaim(text=raw_text, panel=claim.panel))
+
+    # Guard against banned medical/absolute claims tucked into a non-master front variant subtitle.
+    variant_raw = normalize_whitespace(extracted.variant_front or "")
+    if variant_raw:
+        variant_norm = normalize_claim(variant_raw)
+        if variant_norm and variant_norm != master_variant_norm and variant_norm not in seen_claims:
+            seen_claims.add(variant_norm)
+            _append_banned_claim_findings(
+                variant_raw,
+                PanelLocation.FRONT,
+                "Front panel variant subtitle",
+                approved_combined,
+                findings,
+            )
 
     return findings, unmatched_claims
 

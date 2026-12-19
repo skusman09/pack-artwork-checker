@@ -29,7 +29,7 @@ _WORD_RE = re.compile(r"[A-Za-z]+")
 
 
 def _max_typo_distance(word_len: int) -> int:
-    # Keep short words (5-6 chars) strict to avoid swapping unrelated words like 'Cocos' <-> 'cool'.
+    # Keep short words (5-6 chars) strict to avoid swapping unrelated words like 'Lotus' <-> 'focus'.
     return 1 if word_len <= 6 else 2
 
 
@@ -41,7 +41,7 @@ def _build_word_index(
     """Return (word_map, compact_alpha_text, max_token_conf) from OCR tokens.
 
     compact_alpha_text strips spaces/punctuation so concatenated RapidOCR outputs
-    (e.g., 'CocosNucifera' or 'AscorbylGlucoside') still confirm exact printed spellings.
+    (e.g., 'BotanicalExtract' or 'ActiveComplex') still confirm exact printed spellings.
     """
     words: dict[str, tuple[str, float]] = {}
     compact_parts: list[str] = []

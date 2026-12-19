@@ -1001,3 +1001,52 @@ def test_batch_evaluate_dynamic_product_resolution() -> None:
     )
     assert p5.product_code == "P5"
     assert src5 == "filename_fallback"
+
+
+def test_rule_3_scans_non_master_variant_front_without_double_reporting() -> None:
+    master = _make_master(variant="with Vitamin B3")
+    metrics = _make_ocr_metrics()
+
+    # 1. Exact master variant (case-insensitive) -> zero findings.
+    clean_extracted = _make_extracted(variant_front="With Vitamin B3", claims_found=[])
+    assert rule_3_claims(clean_extracted, metrics, master) == []
+
+    # 2. Harmless non-master variant wording -> no false Rule 3.2/3.3 finding and no Stage 4 call.
+    matcher_calls: list[list[str]] = []
+    harmless_extracted = _make_extracted(variant_front="with B3 Complex", claims_found=[])
+    pipe_res = run_check_pipeline(
+        b"unused",
+        master,
+        ocr_fn=lambda _b: metrics,
+        vision_fn=lambda _b: VisionExtractionResult(
+            extracted=harmless_extracted,
+            provider_used="gemini",
+        ),
+        claim_matcher_fn=lambda cands, _app: (
+            matcher_calls.append(cands) or ClaimMatchResult(verdicts=[])
+        ),
+    )
+    assert pipe_res.findings == []
+    assert matcher_calls == []
+
+    # 3. Banned medical + absolute claims tucked into non-master variant_front -> caught on FRONT.
+    banned_variant = "Cures acne with 100% results"
+    banned_extracted = _make_extracted(variant_front=banned_variant, claims_found=[])
+    findings = rule_3_claims(banned_extracted, metrics, master)
+    assert {(f.rule_id, f.error_type, f.panel) for f in findings} == {
+        ("3.2", "BANNED_MEDICAL_CLAIM", PanelLocation.FRONT),
+        ("3.3", "BANNED_ABSOLUTE_CLAIM", PanelLocation.FRONT),
+    }
+    assert all(f.location_hint == "Front panel variant subtitle" for f in findings)
+
+    # 4. Identical banned text already in claims_found -> no double-reporting.
+    dup_extracted = _make_extracted(
+        variant_front=banned_variant,
+        claims_found=[ExtractedClaim(text=banned_variant, panel=PanelLocation.FRONT)],
+    )
+    dup_findings = rule_3_claims(dup_extracted, metrics, master)
+    assert len(dup_findings) == 2
+    assert {(f.rule_id, f.error_type) for f in dup_findings} == {
+        ("3.2", "BANNED_MEDICAL_CLAIM"),
+        ("3.3", "BANNED_ABSOLUTE_CLAIM"),
+    }
