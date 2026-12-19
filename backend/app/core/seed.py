@@ -11,8 +11,22 @@ from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.products.models import Product
 
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_PRODUCT_CSV = _REPO_ROOT / "data" / "product_master.csv"
+
+
+def resolve_product_csv_path() -> Path:
+    """Resolve data/product_master.csv from repo root or container /app/data/."""
+    for candidate in (
+        _REPO_ROOT / "data" / "product_master.csv",
+        _BACKEND_ROOT / "data" / "product_master.csv",
+    ):
+        if candidate.exists():
+            return candidate
+    return _REPO_ROOT / "data" / "product_master.csv"
+
+
+DEFAULT_PRODUCT_CSV = resolve_product_csv_path()
 
 SEED_USERS: list[tuple[str, str, UserRole]] = [
     ("design1@packguard.test", "Aarav Mehta — Design Lead 1", UserRole.DESIGN_LEAD),
@@ -116,6 +130,15 @@ def seed_all(
 
 
 def main() -> None:
+    if not settings.SEED_DEFAULT_PASSWORD or not settings.SEED_DEFAULT_PASSWORD.strip():
+        with SessionLocal() as db:
+            product_count = seed_products(db)
+            db.commit()
+        print(
+            f"WARNING: SEED_DEFAULT_PASSWORD is unset; upserted {product_count} products "
+            "and skipped demo user seeding."
+        )
+        return
     with SessionLocal() as db:
         product_count, user_count = seed_all(db)
     print(f"Seed complete: upserted {product_count} products and {user_count} users.")

@@ -18,5 +18,25 @@ services:
       retries: 10
       start_period: 5s
 
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: packguard-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-packguard}:${POSTGRES_PASSWORD:-packguard_local_dev}@postgres:5432/${POSTGRES_DB:-packguard}
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - packguard_uploads:/uploads
+
 volumes:
   packguard_pgdata:
+  packguard_uploads:
