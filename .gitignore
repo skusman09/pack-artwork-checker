@@ -24,3 +24,7 @@ Thumbs.db
 # Local temporary uploads & scratch
 uploads/
 tmp/
+
+# Local-only working notes
+docs/ENGINEERING_JOURNAL.md
+AGENTS.md
