@@ -24,6 +24,7 @@ from app.artworks.schemas import (
 from app.audit.service import append_audit_event
 from app.auth.models import User, UserRole
 from app.checker.models import CheckFinding, CheckRun, CheckRunStatus
+from app.checker.service import run_version_check
 from app.core.storage import get_storage_adapter
 from app.products.models import Product
 from app.products.schemas import ProductResponse
@@ -111,6 +112,7 @@ def upload_artwork_version(
     artwork_code: str | None,
     title: str | None,
     uploader: User,
+    run_check: bool = True,
 ) -> ArtworkUploadResponse:
     """Validate, store, and register a new artwork version starting fresh at Step 1."""
     data, content_type, ext = _validate_and_read_image(file)
@@ -166,8 +168,7 @@ def upload_artwork_version(
 
     now = datetime.now(timezone.utc)
     # Every newly uploaded version starts fresh at Step 1 (DESIGN_LEAD).
-    # Step 4 hook: trigger or enqueue the hybrid compliance checker pipeline
-    # (RapidOCR -> Vision LLM verbatim extraction -> Rules 1.1-3.3 -> Claim LLM) here.
+    # Automated checks never modify workflow_status or current_step_index.
     version = ArtworkVersion(
         artwork_id=artwork.id,
         version_number=next_version,
@@ -219,6 +220,10 @@ def upload_artwork_version(
 
     db.commit()
     db.refresh(version)
+
+    if run_check:
+        run_version_check(db, version, image_bytes=data, actor=uploader)
+        db.refresh(version)
 
     return ArtworkUploadResponse(
         artwork_id=artwork.id,

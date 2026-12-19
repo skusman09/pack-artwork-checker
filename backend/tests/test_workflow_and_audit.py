@@ -65,7 +65,11 @@ def _upload_sample(
     artwork_code: str = "A02",
     title: str | None = "Rosemary Hair Growth Oil",
 ):
-    data: dict[str, str] = {"product_code": product_code, "artwork_code": artwork_code}
+    data: dict[str, str] = {
+        "product_code": product_code,
+        "artwork_code": artwork_code,
+        "run_check": "false",
+    }
     if title is not None:
         data["title"] = title
     with image_path.open("rb") as fh:

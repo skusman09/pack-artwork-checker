@@ -52,6 +52,7 @@ def upload_artwork_endpoint(
     product_code: str = Form(...),
     artwork_code: str | None = Form(default=None),
     title: str | None = Form(default=None),
+    run_check: bool = Form(default=True),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ArtworkUploadResponse:
@@ -63,6 +64,7 @@ def upload_artwork_endpoint(
         artwork_code=artwork_code,
         title=title,
         uploader=current_user,
+        run_check=run_check,
     )
 
 

@@ -28,6 +28,10 @@ class StorageAdapter(ABC):
     def upload_bytes(self, storage_key: str, data: bytes, content_type: str) -> str:
         """Persist raw bytes at storage_key and return an accessible file_url."""
 
+    @abstractmethod
+    def read_bytes(self, storage_key: str) -> bytes:
+        """Retrieve raw bytes previously persisted at storage_key."""
+
 
 class LocalStorageAdapter(StorageAdapter):
     """Stores artwork uploads under <repo_root>/uploads/ and serves via /uploads mount."""
@@ -43,6 +47,13 @@ class LocalStorageAdapter(StorageAdapter):
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_bytes(data)
         return f"/uploads/{normalized_key}"
+
+    def read_bytes(self, storage_key: str) -> bytes:
+        normalized_key = _normalize_storage_key(storage_key)
+        target_path = (self.base_dir / Path(*PurePosixPath(normalized_key).parts)).resolve()
+        if not target_path.is_relative_to(self.base_dir):
+            raise ValueError(f"Storage key escapes base directory: {storage_key!r}")
+        return target_path.read_bytes()
 
 
 class SupabaseStorageAdapter(StorageAdapter):
@@ -78,6 +89,18 @@ class SupabaseStorageAdapter(StorageAdapter):
             response = client.post(upload_url, content=data, headers=headers)
             response.raise_for_status()
         return f"{self.base_url}/storage/v1/object/public/{self.bucket}/{normalized_key}"
+
+    def read_bytes(self, storage_key: str) -> bytes:
+        normalized_key = _normalize_storage_key(storage_key)
+        download_url = f"{self.base_url}/storage/v1/object/{self.bucket}/{normalized_key}"
+        headers = {
+            "Authorization": f"Bearer {self.service_role_key}",
+            "apikey": self.service_role_key,
+        }
+        with httpx.Client(timeout=self.timeout_seconds) as client:
+            response = client.get(download_url, headers=headers)
+            response.raise_for_status()
+            return response.content
 
 
 class S3StorageAdapter(StorageAdapter):
@@ -124,6 +147,24 @@ class S3StorageAdapter(StorageAdapter):
         if self.endpoint_url:
             return f"{self.endpoint_url}/{self.bucket}/{normalized_key}"
         return f"https://{self.bucket}.s3.amazonaws.com/{normalized_key}"
+
+    def read_bytes(self, storage_key: str) -> bytes:
+        try:
+            import boto3  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise RuntimeError(
+                "STORAGE_BACKEND=s3/r2 requires boto3 to be installed, or switch to 'supabase'/'local'."
+            ) from exc
+
+        normalized_key = _normalize_storage_key(storage_key)
+        client = boto3.client(
+            "s3",
+            endpoint_url=self.endpoint_url,
+            aws_access_key_id=self.access_key_id,
+            aws_secret_access_key=self.secret_access_key,
+        )
+        obj = client.get_object(Bucket=self.bucket, Key=normalized_key)
+        return obj["Body"].read()
 
 
 def get_storage_adapter() -> StorageAdapter:

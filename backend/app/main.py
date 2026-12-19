@@ -10,13 +10,14 @@ from app.artworks.router import router as artworks_router
 from app.artworks.router import versions_report_router
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
+from app.checker.router import router as checker_router
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.storage import get_local_uploads_dir
 from app.products.router import router as products_router
 from app.workflow.router import router as workflow_router
 
-app = FastAPI(title="PackGuard API", version="0.3.0")
+app = FastAPI(title="PackGuard API", version="0.4.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -35,6 +36,7 @@ app.include_router(auth_router)
 app.include_router(products_router)
 app.include_router(artworks_router)
 app.include_router(versions_report_router)
+app.include_router(checker_router)
 app.include_router(workflow_router)
 app.include_router(audit_router)
 
