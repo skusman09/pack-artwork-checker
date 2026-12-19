@@ -1,11 +1,13 @@
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 import httpx
 
 from app.core.config import settings
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+_DEFAULT_S3_REGION = "auto"
 
 
 def get_local_uploads_dir() -> Path:
@@ -104,7 +106,7 @@ class SupabaseStorageAdapter(StorageAdapter):
 
 
 class S3StorageAdapter(StorageAdapter):
-    """Production-ready S3 / Cloudflare R2 adapter (requires optional boto3 dependency)."""
+    """Production-ready S3 / Cloudflare R2 adapter (uses boto3 with S3v4 signing)."""
 
     def __init__(
         self,
@@ -113,56 +115,66 @@ class S3StorageAdapter(StorageAdapter):
         bucket: str,
         access_key_id: str,
         secret_access_key: str,
+        region_name: str = _DEFAULT_S3_REGION,
+        public_base_url: str = "",
     ) -> None:
-        if not bucket or not access_key_id or not secret_access_key:
+        cleaned_bucket = bucket.strip().strip("/")
+        cleaned_access_key = access_key_id.strip()
+        cleaned_secret_key = secret_access_key.strip()
+        if not cleaned_bucket or not cleaned_access_key or not cleaned_secret_key:
             raise RuntimeError(
                 "S3/R2 storage requires S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY."
             )
-        self.endpoint_url = endpoint_url.rstrip("/") if endpoint_url else None
-        self.bucket = bucket.strip("/")
-        self.access_key_id = access_key_id
-        self.secret_access_key = secret_access_key
+        self.endpoint_url = endpoint_url.strip().rstrip("/") or None
+        self.bucket = cleaned_bucket
+        self.access_key_id = cleaned_access_key
+        self.secret_access_key = cleaned_secret_key
+        self.region_name = (region_name or "").strip() or _DEFAULT_S3_REGION
+        self.public_base_url = public_base_url.strip().rstrip("/") or None
 
-    def upload_bytes(self, storage_key: str, data: bytes, content_type: str) -> str:
+    def _build_client(self) -> Any:
         try:
             import boto3  # type: ignore[import-not-found]
+            from botocore.config import Config  # type: ignore[import-not-found]
         except ImportError as exc:
             raise RuntimeError(
                 "STORAGE_BACKEND=s3/r2 requires boto3 to be installed, or switch to 'supabase'/'local'."
             ) from exc
 
-        normalized_key = _normalize_storage_key(storage_key)
-        client = boto3.client(
+        return boto3.client(
             "s3",
             endpoint_url=self.endpoint_url,
             aws_access_key_id=self.access_key_id,
             aws_secret_access_key=self.secret_access_key,
+            region_name=self.region_name,
+            config=Config(
+                signature_version="s3v4",
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
         )
+
+    def _build_public_url(self, normalized_key: str) -> str:
+        if self.public_base_url:
+            return f"{self.public_base_url}/{normalized_key}"
+        if self.endpoint_url:
+            return f"{self.endpoint_url}/{self.bucket}/{normalized_key}"
+        return f"https://{self.bucket}.s3.amazonaws.com/{normalized_key}"
+
+    def upload_bytes(self, storage_key: str, data: bytes, content_type: str) -> str:
+        normalized_key = _normalize_storage_key(storage_key)
+        client = self._build_client()
         client.put_object(
             Bucket=self.bucket,
             Key=normalized_key,
             Body=data,
             ContentType=content_type,
         )
-        if self.endpoint_url:
-            return f"{self.endpoint_url}/{self.bucket}/{normalized_key}"
-        return f"https://{self.bucket}.s3.amazonaws.com/{normalized_key}"
+        return self._build_public_url(normalized_key)
 
     def read_bytes(self, storage_key: str) -> bytes:
-        try:
-            import boto3  # type: ignore[import-not-found]
-        except ImportError as exc:
-            raise RuntimeError(
-                "STORAGE_BACKEND=s3/r2 requires boto3 to be installed, or switch to 'supabase'/'local'."
-            ) from exc
-
         normalized_key = _normalize_storage_key(storage_key)
-        client = boto3.client(
-            "s3",
-            endpoint_url=self.endpoint_url,
-            aws_access_key_id=self.access_key_id,
-            aws_secret_access_key=self.secret_access_key,
-        )
+        client = self._build_client()
         obj = client.get_object(Bucket=self.bucket, Key=normalized_key)
         return obj["Body"].read()
 
@@ -184,6 +196,8 @@ def get_storage_adapter() -> StorageAdapter:
             bucket=settings.S3_BUCKET,
             access_key_id=settings.S3_ACCESS_KEY_ID,
             secret_access_key=settings.S3_SECRET_ACCESS_KEY,
+            region_name=settings.S3_REGION,
+            public_base_url=settings.S3_PUBLIC_BASE_URL.strip() or settings.R2_PUBLIC_URL.strip(),
         )
     raise ValueError(
         f"Unsupported STORAGE_BACKEND '{settings.STORAGE_BACKEND}'. "

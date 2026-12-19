@@ -52,6 +52,12 @@ app.include_router(workflow_router)
 app.include_router(audit_router)
 
 
+@app.get("/")
+def root_ping() -> dict[str, str]:
+    """DB-free liveness ping so uptime workers do not wake auto-suspending databases."""
+    return {"status": "ok", "service": "packguard-api"}
+
+
 @app.get("/health")
 def health_check(db: Session = Depends(get_db)) -> JSONResponse:
     """Liveness and live PostgreSQL connectivity check."""

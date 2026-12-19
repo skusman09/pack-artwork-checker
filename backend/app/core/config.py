@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     S3_BUCKET: str = "packguard-artworks"
     S3_ACCESS_KEY_ID: str = ""
     S3_SECRET_ACCESS_KEY: str = ""
+    S3_REGION: str = "auto"
+    S3_PUBLIC_BASE_URL: str = ""
+    R2_PUBLIC_URL: str = ""
 
     # CORS
     CORS_ORIGINS: str = "http://localhost:5173"
