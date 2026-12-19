@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -17,7 +20,14 @@ from app.core.storage import get_local_uploads_dir
 from app.products.router import router as products_router
 from app.workflow.router import router as workflow_router
 
-app = FastAPI(title="PackGuard API", version="0.4.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Validate critical runtime secrets before accepting requests."""
+    settings.validate_jwt_secret()
+    yield
+
+
+app = FastAPI(title="PackGuard API", version="0.4.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,6 +35,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
 )
 
 if settings.STORAGE_BACKEND.strip().lower() == "local":

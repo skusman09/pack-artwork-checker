@@ -270,6 +270,60 @@ def _latest_completed_run_ids_by_version(
     return latest_run_by_version
 
 
+def _latest_failed_run_errors_by_version(
+    db: Session, version_ids: list[UUID]
+) -> dict[UUID, str | None]:
+    if not version_ids:
+        return {}
+
+    failed_runs = db.execute(
+        select(CheckRun.version_id, CheckRun.error_message, CheckRun.created_at)
+        .where(
+            CheckRun.version_id.in_(version_ids),
+            CheckRun.status == CheckRunStatus.FAILED,
+        )
+        .order_by(CheckRun.version_id.asc(), CheckRun.created_at.desc())
+    ).all()
+
+    latest_errors: dict[UUID, str | None] = {}
+    for version_id, error_message, _ in failed_runs:
+        latest_errors.setdefault(version_id, error_message)
+    return latest_errors
+
+
+def _format_version_csv_rows(
+    *,
+    artwork_code: str,
+    check_status: CheckStatus,
+    completed_run_id: UUID | None,
+    findings: list[CheckFinding],
+    failed_error_message: str | None = None,
+) -> list[tuple[str, str, str]]:
+    """Fail-closed CSV formatter: emit NONE only when check_status is PASS with 0 findings."""
+    if check_status == CheckStatus.FAILED:
+        reason = (failed_error_message or "").strip() or "Unknown error"
+        return [(artwork_code, "CHECK_FAILED", f"Automated check failed: {reason}")]
+    if check_status == CheckStatus.PENDING or completed_run_id is None:
+        return [
+            (
+                artwork_code,
+                "CHECK_PENDING",
+                "Automated compliance check has not completed yet.",
+            )
+        ]
+    if findings:
+        return [(artwork_code, finding.error_type, finding.detail) for finding in findings]
+    if check_status == CheckStatus.PASS:
+        return [(artwork_code, "NONE", "No compliance issues found.")]
+    return [
+        (
+            artwork_code,
+            "CHECK_PENDING",
+            "Automated compliance check has not completed yet.",
+        )
+    ]
+
+
 def _latest_completed_findings_counts(
     db: Session, version_ids: list[UUID]
 ) -> dict[UUID, int]:
@@ -569,19 +623,40 @@ def build_version_csv_rows(
     *,
     version_id: UUID,
     artwork_code: str,
+    check_status: CheckStatus,
 ) -> list[tuple[str, str, str]]:
-    """Build (artwork, error_type, detail) CSV rows from a version's latest completed check run."""
+    """Build fail-closed (artwork, error_type, detail) CSV rows for a specific version."""
+    if check_status == CheckStatus.FAILED:
+        error_message = _latest_failed_run_errors_by_version(db, [version_id]).get(version_id)
+        return _format_version_csv_rows(
+            artwork_code=artwork_code,
+            check_status=check_status,
+            completed_run_id=None,
+            findings=[],
+            failed_error_message=error_message,
+        )
+    if check_status == CheckStatus.PENDING:
+        return _format_version_csv_rows(
+            artwork_code=artwork_code,
+            check_status=check_status,
+            completed_run_id=None,
+            findings=[],
+        )
+
     latest_run_id = _latest_completed_run_ids_by_version(db, [version_id]).get(version_id)
-    if latest_run_id is None:
-        return [(artwork_code, "NONE", "No compliance issues found.")]
-
-    findings = db.execute(
-        select(CheckFinding).where(CheckFinding.check_run_id == latest_run_id)
-    ).scalars().all()
-    if not findings:
-        return [(artwork_code, "NONE", "No compliance issues found.")]
-
-    return [(artwork_code, finding.error_type, finding.detail) for finding in findings]
+    findings = (
+        db.execute(select(CheckFinding).where(CheckFinding.check_run_id == latest_run_id))
+        .scalars()
+        .all()
+        if latest_run_id is not None
+        else []
+    )
+    return _format_version_csv_rows(
+        artwork_code=artwork_code,
+        check_status=check_status,
+        completed_run_id=latest_run_id,
+        findings=list(findings),
+    )
 
 
 def rows_to_csv_string(rows: list[tuple[str, str, str]]) -> str:
@@ -607,13 +682,18 @@ def export_version_report_csv(db: Session, *, version_id: UUID) -> tuple[str, st
             detail=f"Artwork version '{version_id}' not found.",
         )
     version, artwork = row
-    csv_rows = build_version_csv_rows(db, version_id=version.id, artwork_code=artwork.artwork_code)
+    csv_rows = build_version_csv_rows(
+        db,
+        version_id=version.id,
+        artwork_code=artwork.artwork_code,
+        check_status=version.check_status,
+    )
     filename = f"{artwork.artwork_code}_v{version.version_number}_report.csv"
     return filename, rows_to_csv_string(csv_rows)
 
 
 def export_all_artworks_csv(db: Session) -> str:
-    """Export consolidated check results CSV across all artworks (READY_TO_PRINT else latest)."""
+    """Export fail-closed check results CSV across all artworks (READY_TO_PRINT else latest)."""
     artworks = db.execute(select(Artwork).order_by(Artwork.artwork_code.asc())).scalars().all()
     if not artworks:
         return rows_to_csv_string([])
@@ -643,8 +723,17 @@ def export_all_artworks_csv(db: Session) -> str:
     if not selected_items:
         return rows_to_csv_string([])
 
-    selected_version_ids = [v.id for _, v in selected_items]
-    latest_run_by_version = _latest_completed_run_ids_by_version(db, selected_version_ids)
+    checked_version_ids = [
+        v.id
+        for _, v in selected_items
+        if v.check_status in {CheckStatus.PASS, CheckStatus.ISSUES_FOUND}
+    ]
+    failed_version_ids = [
+        v.id for _, v in selected_items if v.check_status == CheckStatus.FAILED
+    ]
+
+    latest_run_by_version = _latest_completed_run_ids_by_version(db, checked_version_ids)
+    failed_errors_by_version = _latest_failed_run_errors_by_version(db, failed_version_ids)
 
     findings_by_run: dict[UUID, list[CheckFinding]] = defaultdict(list)
     if latest_run_by_version:
@@ -660,9 +749,13 @@ def export_all_artworks_csv(db: Session) -> str:
     for artwork, selected in selected_items:
         run_id = latest_run_by_version.get(selected.id)
         run_findings = findings_by_run.get(run_id, []) if run_id is not None else []
-        if not run_findings:
-            all_rows.append((artwork.artwork_code, "NONE", "No compliance issues found."))
-        else:
-            for finding in run_findings:
-                all_rows.append((artwork.artwork_code, finding.error_type, finding.detail))
+        all_rows.extend(
+            _format_version_csv_rows(
+                artwork_code=artwork.artwork_code,
+                check_status=selected.check_status,
+                completed_run_id=run_id,
+                findings=run_findings,
+                failed_error_message=failed_errors_by_version.get(selected.id),
+            )
+        )
     return rows_to_csv_string(all_rows)

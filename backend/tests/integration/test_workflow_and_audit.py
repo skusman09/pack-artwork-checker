@@ -375,10 +375,50 @@ def test_audit_chain_verification_and_csv_export(
     events = [row["event_type"] for row in audit_asc.json()]
     assert events == ["VERSION_UPLOADED", "STEP_APPROVED"]
 
-    # Clean version (no completed findings) emits exact header + NONE row.
+    # Pending version (run_check=false) must FAIL CLOSED as CHECK_PENDING, never NONE.
+    pending_csv = api_client.get(f"/api/versions/{v1_id}/report.csv", headers=design1)
+    assert pending_csv.status_code == 200
+    assert "text/csv" in pending_csv.headers["content-type"]
+    pending_rows = list(csv.reader(io.StringIO(pending_csv.text)))
+    assert pending_rows == [
+        ["artwork", "error_type", "detail"],
+        ["A02", "CHECK_PENDING", "Automated compliance check has not completed yet."],
+    ]
+
+    version_row = db_session.execute(
+        select(ArtworkVersion).where(ArtworkVersion.id == UUID(v1_id))
+    ).scalar_one()
+
+    # Failed check run must FAIL CLOSED as CHECK_FAILED with error message.
+    failed_run = CheckRun(
+        version_id=UUID(v1_id),
+        status=CheckRunStatus.FAILED,
+        provider_used="none",
+        error_message="Gemini timeout",
+    )
+    db_session.add(failed_run)
+    version_row.check_status = CheckStatus.FAILED
+    db_session.commit()
+
+    failed_csv = api_client.get(f"/api/versions/{v1_id}/report.csv", headers=design1)
+    assert failed_csv.status_code == 200
+    assert list(csv.reader(io.StringIO(failed_csv.text))) == [
+        ["artwork", "error_type", "detail"],
+        ["A02", "CHECK_FAILED", "Automated check failed: Gemini timeout"],
+    ]
+
+    # Completed check run with 0 findings + PASS emits NONE.
+    pass_run = CheckRun(
+        version_id=UUID(v1_id),
+        status=CheckRunStatus.COMPLETED,
+        provider_used="none",
+    )
+    db_session.add(pass_run)
+    version_row.check_status = CheckStatus.PASS
+    db_session.commit()
+
     csv_resp = api_client.get(f"/api/versions/{v1_id}/report.csv", headers=design1)
     assert csv_resp.status_code == 200
-    assert "text/csv" in csv_resp.headers["content-type"]
     rows = list(csv.reader(io.StringIO(csv_resp.text)))
     assert rows == [
         ["artwork", "error_type", "detail"],
@@ -404,6 +444,7 @@ def test_audit_chain_verification_and_csv_export(
             detail="Expected MRP Rs 449, found Rs 499.",
         )
     )
+    version_row.check_status = CheckStatus.ISSUES_FOUND
     db_session.commit()
 
     all_csv_resp = api_client.get("/api/artworks/export-csv", headers=design1)
@@ -516,7 +557,11 @@ def test_export_all_artworks_csv_uses_constant_queries(
         )
         db_session.add(run)
         db_session.flush()
+        version_row = db_session.execute(
+            select(ArtworkVersion).where(ArtworkVersion.id == version_id)
+        ).scalar_one()
         if idx <= 2:
+            version_row.check_status = CheckStatus.ISSUES_FOUND
             db_session.add(
                 CheckFinding(
                     check_run_id=run.id,
@@ -528,6 +573,8 @@ def test_export_all_artworks_csv_uses_constant_queries(
                     detail=f"Sample finding {idx}",
                 )
             )
+        else:
+            version_row.check_status = CheckStatus.PASS
     db_session.commit()
 
     sql_statements: list[str] = []
@@ -554,3 +601,85 @@ def test_export_all_artworks_csv_uses_constant_queries(
     ]
     # 1 auth user SELECT + 4 constant batch SELECTs (artworks, versions, latest runs, findings).
     assert len(sql_statements) <= 5, f"Unexpected N+1 queries ({len(sql_statements)}): {sql_statements}"
+
+
+def test_export_all_artworks_csv_fail_closed_statuses(
+    api_client: TestClient,
+    db_session: Session,
+) -> None:
+    design1 = _login_headers(api_client, "design1@packguard.test")
+
+    uploaded_ids: dict[str, UUID] = {}
+    for code in ("MIX1_PASS", "MIX2_ISSUE", "MIX3_PENDING", "MIX4_FAILED"):
+        resp = _upload_sample(
+            api_client,
+            design1,
+            _A02_V1_PATH,
+            product_code="P2",
+            artwork_code=code,
+        )
+        assert resp.status_code == 201
+        uploaded_ids[code] = UUID(resp.json()["version_id"])
+
+    # MIX1_PASS -> COMPLETED + 0 findings + PASS
+    v_pass = db_session.get(ArtworkVersion, uploaded_ids["MIX1_PASS"])
+    v_pass.check_status = CheckStatus.PASS
+    db_session.add(CheckRun(version_id=v_pass.id, status=CheckRunStatus.COMPLETED, provider_used="none"))
+
+    # MIX2_ISSUE -> COMPLETED + 1 finding + ISSUES_FOUND
+    v_issue = db_session.get(ArtworkVersion, uploaded_ids["MIX2_ISSUE"])
+    v_issue.check_status = CheckStatus.ISSUES_FOUND
+    issue_run = CheckRun(version_id=v_issue.id, status=CheckRunStatus.COMPLETED, provider_used="none")
+    db_session.add(issue_run)
+    db_session.flush()
+    db_session.add(
+        CheckFinding(
+            check_run_id=issue_run.id,
+            rule_id="1.3",
+            error_type="MRP_MISMATCH",
+            severity=FindingSeverity.ERROR,
+            panel=PanelLocation.BACK,
+            location_hint="Back panel",
+            detail="MRP mismatch",
+        )
+    )
+
+    # MIX3_PENDING stays PENDING with no CheckRun.
+
+    # MIX4_FAILED -> FAILED + error_message
+    v_failed = db_session.get(ArtworkVersion, uploaded_ids["MIX4_FAILED"])
+    v_failed.check_status = CheckStatus.FAILED
+    db_session.add(
+        CheckRun(
+            version_id=v_failed.id,
+            status=CheckRunStatus.FAILED,
+            provider_used="none",
+            error_message="Provider 503",
+        )
+    )
+    db_session.commit()
+
+    sql_statements: list[str] = []
+
+    def _count_sql(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            sql_statements.append(statement)
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", _count_sql)
+    try:
+        csv_resp = api_client.get("/api/artworks/export-csv", headers=design1)
+    finally:
+        event.remove(engine, "before_cursor_execute", _count_sql)
+
+    assert csv_resp.status_code == 200
+    rows = list(csv.reader(io.StringIO(csv_resp.text)))
+    assert rows == [
+        ["artwork", "error_type", "detail"],
+        ["MIX1_PASS", "NONE", "No compliance issues found."],
+        ["MIX2_ISSUE", "MRP_MISMATCH", "MRP mismatch"],
+        ["MIX3_PENDING", "CHECK_PENDING", "Automated compliance check has not completed yet."],
+        ["MIX4_FAILED", "CHECK_FAILED", "Automated check failed: Provider 503"],
+    ]
+    # 1 auth user SELECT + max 5 constant batch SELECTs (artworks, versions, completed runs, failed runs, findings).
+    assert len(sql_statements) <= 6, f"Unexpected N+1 queries ({len(sql_statements)}): {sql_statements}"
