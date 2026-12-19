@@ -1,12 +1,42 @@
 from fastapi import Depends, FastAPI, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.artworks.router import router as artworks_router
+from app.artworks.router import versions_report_router
+from app.audit.router import router as audit_router
+from app.auth.router import router as auth_router
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.storage import get_local_uploads_dir
+from app.products.router import router as products_router
+from app.workflow.router import router as workflow_router
 
-app = FastAPI(title="PackGuard API", version="0.2.0")
+app = FastAPI(title="PackGuard API", version="0.3.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+if settings.STORAGE_BACKEND.strip().lower() == "local":
+    uploads_dir = get_local_uploads_dir()
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
+
+app.include_router(auth_router)
+app.include_router(products_router)
+app.include_router(artworks_router)
+app.include_router(versions_report_router)
+app.include_router(workflow_router)
+app.include_router(audit_router)
 
 
 @app.get("/health")

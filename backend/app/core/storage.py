@@ -1,0 +1,150 @@
+from abc import ABC, abstractmethod
+from pathlib import Path, PurePosixPath
+
+import httpx
+
+from app.core.config import settings
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def get_local_uploads_dir() -> Path:
+    """Return the local uploads directory path under the repo root (gitignored)."""
+    return _REPO_ROOT / "uploads"
+
+
+def _normalize_storage_key(storage_key: str) -> str:
+    cleaned = storage_key.replace("\\", "/").strip("/")
+    pure = PurePosixPath(cleaned)
+    if not cleaned or pure.is_absolute() or ".." in pure.parts:
+        raise ValueError(f"Invalid storage key: {storage_key!r}")
+    return pure.as_posix()
+
+
+class StorageAdapter(ABC):
+    """Pluggable object storage interface for artwork binaries."""
+
+    @abstractmethod
+    def upload_bytes(self, storage_key: str, data: bytes, content_type: str) -> str:
+        """Persist raw bytes at storage_key and return an accessible file_url."""
+
+
+class LocalStorageAdapter(StorageAdapter):
+    """Stores artwork uploads under <repo_root>/uploads/ and serves via /uploads mount."""
+
+    def __init__(self, base_dir: Path | None = None) -> None:
+        self.base_dir = (base_dir or get_local_uploads_dir()).resolve()
+
+    def upload_bytes(self, storage_key: str, data: bytes, content_type: str) -> str:
+        normalized_key = _normalize_storage_key(storage_key)
+        target_path = (self.base_dir / Path(*PurePosixPath(normalized_key).parts)).resolve()
+        if not target_path.is_relative_to(self.base_dir):
+            raise ValueError(f"Storage key escapes base directory: {storage_key!r}")
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_bytes(data)
+        return f"/uploads/{normalized_key}"
+
+
+class SupabaseStorageAdapter(StorageAdapter):
+    """Uploads artwork objects via Supabase Storage REST API using service role key."""
+
+    def __init__(
+        self,
+        *,
+        supabase_url: str,
+        service_role_key: str,
+        bucket: str,
+        timeout_seconds: float = 30.0,
+    ) -> None:
+        if not supabase_url or not service_role_key or not bucket:
+            raise RuntimeError(
+                "Supabase storage requires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and SUPABASE_BUCKET."
+            )
+        self.base_url = supabase_url.rstrip("/")
+        self.service_role_key = service_role_key
+        self.bucket = bucket.strip("/")
+        self.timeout_seconds = timeout_seconds
+
+    def upload_bytes(self, storage_key: str, data: bytes, content_type: str) -> str:
+        normalized_key = _normalize_storage_key(storage_key)
+        upload_url = f"{self.base_url}/storage/v1/object/{self.bucket}/{normalized_key}"
+        headers = {
+            "Authorization": f"Bearer {self.service_role_key}",
+            "apikey": self.service_role_key,
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        }
+        with httpx.Client(timeout=self.timeout_seconds) as client:
+            response = client.post(upload_url, content=data, headers=headers)
+            response.raise_for_status()
+        return f"{self.base_url}/storage/v1/object/public/{self.bucket}/{normalized_key}"
+
+
+class S3StorageAdapter(StorageAdapter):
+    """Production-ready S3 / Cloudflare R2 adapter (requires optional boto3 dependency)."""
+
+    def __init__(
+        self,
+        *,
+        endpoint_url: str,
+        bucket: str,
+        access_key_id: str,
+        secret_access_key: str,
+    ) -> None:
+        if not bucket or not access_key_id or not secret_access_key:
+            raise RuntimeError(
+                "S3/R2 storage requires S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY."
+            )
+        self.endpoint_url = endpoint_url.rstrip("/") if endpoint_url else None
+        self.bucket = bucket.strip("/")
+        self.access_key_id = access_key_id
+        self.secret_access_key = secret_access_key
+
+    def upload_bytes(self, storage_key: str, data: bytes, content_type: str) -> str:
+        try:
+            import boto3  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise RuntimeError(
+                "STORAGE_BACKEND=s3/r2 requires boto3 to be installed, or switch to 'supabase'/'local'."
+            ) from exc
+
+        normalized_key = _normalize_storage_key(storage_key)
+        client = boto3.client(
+            "s3",
+            endpoint_url=self.endpoint_url,
+            aws_access_key_id=self.access_key_id,
+            aws_secret_access_key=self.secret_access_key,
+        )
+        client.put_object(
+            Bucket=self.bucket,
+            Key=normalized_key,
+            Body=data,
+            ContentType=content_type,
+        )
+        if self.endpoint_url:
+            return f"{self.endpoint_url}/{self.bucket}/{normalized_key}"
+        return f"https://{self.bucket}.s3.amazonaws.com/{normalized_key}"
+
+
+def get_storage_adapter() -> StorageAdapter:
+    """Instantiate the configured storage adapter based on STORAGE_BACKEND."""
+    backend = settings.STORAGE_BACKEND.strip().lower()
+    if backend == "local":
+        return LocalStorageAdapter()
+    if backend == "supabase":
+        return SupabaseStorageAdapter(
+            supabase_url=settings.SUPABASE_URL,
+            service_role_key=settings.SUPABASE_SERVICE_ROLE_KEY,
+            bucket=settings.SUPABASE_BUCKET,
+        )
+    if backend in {"s3", "r2"}:
+        return S3StorageAdapter(
+            endpoint_url=settings.S3_ENDPOINT_URL,
+            bucket=settings.S3_BUCKET,
+            access_key_id=settings.S3_ACCESS_KEY_ID,
+            secret_access_key=settings.S3_SECRET_ACCESS_KEY,
+        )
+    raise ValueError(
+        f"Unsupported STORAGE_BACKEND '{settings.STORAGE_BACKEND}'. "
+        "Expected one of: local, supabase, s3, r2."
+    )
