@@ -1,0 +1,21 @@
+artwork,error_type,detail
+A01,NONE,No compliance issues found.
+A02,MRP_MISMATCH,"Rule 1.3: Back panel MRP mismatch — found Rs 499, expected Rs 449."
+A03,MISSING_NET_QUANTITY,Rule 1.2: Front & Back panels are missing the mandatory net quantity (expected '30 ml').
+A04,BANNED_MEDICAL_CLAIM,Rule 3.2 (also Rule 3.1): Front panel uses prohibited medical/therapeutic word 'Cures' (rule term: 'cure') in claim 'Cures hair fall in 2 weeks'.
+A04,BANNED_ABSOLUTE_CLAIM,Rule 3.3 (also Rule 3.1): Front panel uses prohibited absolute/guarantee term '100%' (rule term: '100%') in claim '100% guaranteed results'.
+A04,BANNED_ABSOLUTE_CLAIM,Rule 3.3 (also Rule 3.1): Front panel uses prohibited absolute/guarantee term 'guaranteed' (rule term: 'guaranteed') in claim '100% guaranteed results'.
+A05,MISSING_INGREDIENT,Rule 1.11: Back panel ingredient list is missing required ingredient 'Ascorbyl Glucoside'.
+A06,MISSING_BATCH_NUMBER,Rule 1.5: Back panel is missing the batch number labelled 'Batch No.'.
+A06,MISSING_EXPIRY_DATE,Rule 1.7: Back panel is missing the expiry date ('Use before' or 'Expiry' with month and year).
+A07,PRODUCT_NAME_SPELLING_ERROR,"Rule 1.1 (also Rule 2.2): Front panel product name spelling error — found '10% Niacinamde Face Serum', expected '10% Niacinamide Face Serum'."
+A07,INGREDIENT_SPELLING_ERROR,"Rule 2.2 (also Rule 1.11): Back panel ingredient spelling error — found 'Niacinamde', expected 'Niacinamide'."
+A07,HEADING_SPELLING_ERROR,"Rule 2.2: Back panel section heading spelling error — found 'DIRECTONS', expected 'DIRECTIONS'."
+A08,NONE,No compliance issues found.
+A09,NET_QUANTITY_UNIT_MISMATCH,"Rule 1.2: Back panel net quantity unit mismatch — found '200 g' (g/kg (cream/gel/solid)), expected ml/l (liquid) matching master '200 ml'."
+A10,MISSING_MANUFACTURER_DETAILS,"Rule 1.8: Back panel is missing 'Manufactured by' name and full address with 6-digit PIN code. ('Marketed by' details were found, which do not substitute for 'Manufactured by'.)"
+A10,MISSING_MFG_LICENCE,Rule 1.9: Back panel is missing the manufacturing licence number.
+A10,MISSING_CUSTOMER_CARE,Rule 1.10: Back panel is missing customer care contact details (valid email or phone/toll-free number).
+A11,MISSING_INCLUSIVE_OF_TAXES,Rule 1.4: Back panel is missing the mandatory 'Inclusive of all taxes' declaration next to the MRP.
+A11,MRP_FONT_TOO_SMALL,Rule 2.1: Back panel MRP text is printed smaller than the ingredient list text (OCR measured 14.0px vs ingredients 19.5px).
+A12,NONE,No compliance issues found.
