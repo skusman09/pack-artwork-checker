@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 import app.core.storage as storage_mod
@@ -21,7 +21,7 @@ from app.core.seed import SEED_USERS, seed_all
 from app.main import app
 from app.workflow.models import ApprovalDecision, ApprovalDecisionType
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 _A02_V1_PATH = _REPO_ROOT / "data" / "artworks" / "A02_Rosemary_Hair_Growth_Oil.png"
 _A02_V2_PATH = _REPO_ROOT / "data" / "artworks" / "A02_v2_Rosemary_Hair_Growth_Oil.png"
 _TEST_PASSWORD = "TestOnlyPassword!123"
@@ -490,3 +490,67 @@ def test_upload_validation_and_product_mismatch(api_client: TestClient) -> None:
     assert _upload_sample(api_client, design1, _A02_V1_PATH, product_code="P2", artwork_code="A02").status_code == 201
     mismatch = _upload_sample(api_client, design1, _A02_V2_PATH, product_code="P1", artwork_code="A02")
     assert mismatch.status_code == 400
+
+
+def test_export_all_artworks_csv_uses_constant_queries(
+    api_client: TestClient,
+    db_session: Session,
+) -> None:
+    design1 = _login_headers(api_client, "design1@packguard.test")
+
+    # Upload 4 distinct artworks with completed check runs (2 with findings, 2 clean).
+    for idx in range(1, 5):
+        resp = _upload_sample(
+            api_client,
+            design1,
+            _A02_V1_PATH,
+            product_code="P2",
+            artwork_code=f"BULK{idx}",
+        )
+        assert resp.status_code == 201
+        version_id = UUID(resp.json()["version_id"])
+        run = CheckRun(
+            version_id=version_id,
+            status=CheckRunStatus.COMPLETED,
+            provider_used="none",
+        )
+        db_session.add(run)
+        db_session.flush()
+        if idx <= 2:
+            db_session.add(
+                CheckFinding(
+                    check_run_id=run.id,
+                    rule_id="1.3",
+                    error_type="MRP_MISMATCH",
+                    severity=FindingSeverity.ERROR,
+                    panel=PanelLocation.BACK,
+                    location_hint="Back panel",
+                    detail=f"Sample finding {idx}",
+                )
+            )
+    db_session.commit()
+
+    sql_statements: list[str] = []
+
+    def _count_sql(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            sql_statements.append(statement)
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", _count_sql)
+    try:
+        csv_resp = api_client.get("/api/artworks/export-csv", headers=design1)
+    finally:
+        event.remove(engine, "before_cursor_execute", _count_sql)
+
+    assert csv_resp.status_code == 200
+    rows = list(csv.reader(io.StringIO(csv_resp.text)))
+    assert rows == [
+        ["artwork", "error_type", "detail"],
+        ["BULK1", "MRP_MISMATCH", "Sample finding 1"],
+        ["BULK2", "MRP_MISMATCH", "Sample finding 2"],
+        ["BULK3", "NONE", "No compliance issues found."],
+        ["BULK4", "NONE", "No compliance issues found."],
+    ]
+    # 1 auth user SELECT + 4 constant batch SELECTs (artworks, versions, latest runs, findings).
+    assert len(sql_statements) <= 5, f"Unexpected N+1 queries ({len(sql_statements)}): {sql_statements}"

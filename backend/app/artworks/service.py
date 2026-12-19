@@ -249,9 +249,9 @@ def _compute_waiting_seconds(version: ArtworkVersion, now: datetime) -> int | No
     return max(0, int((now - version.current_step_started_at).total_seconds()))
 
 
-def _latest_completed_findings_counts(
+def _latest_completed_run_ids_by_version(
     db: Session, version_ids: list[UUID]
-) -> dict[UUID, int]:
+) -> dict[UUID, UUID]:
     if not version_ids:
         return {}
 
@@ -267,7 +267,13 @@ def _latest_completed_findings_counts(
     latest_run_by_version: dict[UUID, UUID] = {}
     for run_id, version_id, _ in completed_runs:
         latest_run_by_version.setdefault(version_id, run_id)
+    return latest_run_by_version
 
+
+def _latest_completed_findings_counts(
+    db: Session, version_ids: list[UUID]
+) -> dict[UUID, int]:
+    latest_run_by_version = _latest_completed_run_ids_by_version(db, version_ids)
     if not latest_run_by_version:
         return {}
 
@@ -565,21 +571,12 @@ def build_version_csv_rows(
     artwork_code: str,
 ) -> list[tuple[str, str, str]]:
     """Build (artwork, error_type, detail) CSV rows from a version's latest completed check run."""
-    latest_run = db.execute(
-        select(CheckRun)
-        .where(
-            CheckRun.version_id == version_id,
-            CheckRun.status == CheckRunStatus.COMPLETED,
-        )
-        .order_by(CheckRun.created_at.desc())
-        .limit(1)
-    ).scalar_one_or_none()
-
-    if latest_run is None:
+    latest_run_id = _latest_completed_run_ids_by_version(db, [version_id]).get(version_id)
+    if latest_run_id is None:
         return [(artwork_code, "NONE", "No compliance issues found.")]
 
     findings = db.execute(
-        select(CheckFinding).where(CheckFinding.check_run_id == latest_run.id)
+        select(CheckFinding).where(CheckFinding.check_run_id == latest_run_id)
     ).scalars().all()
     if not findings:
         return [(artwork_code, "NONE", "No compliance issues found.")]
@@ -632,7 +629,7 @@ def export_all_artworks_csv(db: Session) -> str:
     for version in versions:
         versions_by_artwork[version.artwork_id].append(version)
 
-    all_rows: list[tuple[str, str, str]] = []
+    selected_items: list[tuple[Artwork, ArtworkVersion]] = []
     for artwork in artworks:
         art_versions = versions_by_artwork.get(artwork.id, [])
         if not art_versions:
@@ -641,7 +638,31 @@ def export_all_artworks_csv(db: Session) -> str:
             (v for v in art_versions if v.workflow_status == WorkflowStatus.READY_TO_PRINT),
             art_versions[0],
         )
-        all_rows.extend(
-            build_version_csv_rows(db, version_id=selected.id, artwork_code=artwork.artwork_code)
-        )
+        selected_items.append((artwork, selected))
+
+    if not selected_items:
+        return rows_to_csv_string([])
+
+    selected_version_ids = [v.id for _, v in selected_items]
+    latest_run_by_version = _latest_completed_run_ids_by_version(db, selected_version_ids)
+
+    findings_by_run: dict[UUID, list[CheckFinding]] = defaultdict(list)
+    if latest_run_by_version:
+        findings = db.execute(
+            select(CheckFinding).where(
+                CheckFinding.check_run_id.in_(list(latest_run_by_version.values()))
+            )
+        ).scalars().all()
+        for finding in findings:
+            findings_by_run[finding.check_run_id].append(finding)
+
+    all_rows: list[tuple[str, str, str]] = []
+    for artwork, selected in selected_items:
+        run_id = latest_run_by_version.get(selected.id)
+        run_findings = findings_by_run.get(run_id, []) if run_id is not None else []
+        if not run_findings:
+            all_rows.append((artwork.artwork_code, "NONE", "No compliance issues found."))
+        else:
+            for finding in run_findings:
+                all_rows.append((artwork.artwork_code, finding.error_type, finding.detail))
     return rows_to_csv_string(all_rows)

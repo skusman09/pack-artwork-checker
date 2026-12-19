@@ -63,7 +63,7 @@ from app.core.database import get_db
 from app.core.seed import seed_all
 from app.main import app
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 _SAMPLE_PNG = _REPO_ROOT / "data" / "artworks" / "A01_Red_Vine_Face_Serum.png"
 _TEST_PASSWORD = "TestOnlyPassword!123"
 
