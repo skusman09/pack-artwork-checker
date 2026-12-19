@@ -41,12 +41,11 @@ flowchart LR
 ### Enums
 - `user_role`: `DESIGN_LEAD`, `BRAND_MANAGER`, `REGULATORY`, `QUALITY`, `PRINT_VENDOR`
 - `workflow_status`: `IN_REVIEW`, `CHANGES_REQUESTED`, `READY_TO_PRINT`, `SUPERSEDED`
-- `approval_stage`: `DESIGN_LEAD`, `BRAND_MANAGER`, `REGULATORY`, `QUALITY`, `PRINT_VENDOR`
-- `approval_action`: `APPROVE`, `REJECT`
-- `check_run_status`: `PENDING`, `RUNNING`, `COMPLETED`, `PARTIAL`, `FAILED`
-- `finding_severity`: `ERROR`, `WARNING`, `INFO`
-- `finding_panel`: `FRONT`, `BACK`, `BOTH`, `UNKNOWN`
-- `finding_source`: `OCR_DETERMINISTIC`, `VISION_LLM`, `RECONCILED`, `SEMANTIC_LLM`
+- `check_status`: `PENDING`, `PASS`, `ISSUES_FOUND`, `FAILED`
+- `approval_decision_type`: `APPROVED`, `REJECTED`
+- `check_run_status`: `RUNNING`, `COMPLETED`, `FAILED`
+- `finding_severity`: `ERROR`, `WARNING`
+- `panel_location`: `FRONT`, `BACK`, `BOTH`, `UNKNOWN`
 
 ### Table Definitions
 
@@ -55,7 +54,7 @@ flowchart LR
    - `email` TEXT UNIQUE NOT NULL (lowercased)
    - `full_name` TEXT NOT NULL
    - `role` `user_role` NOT NULL
-   - `password_hash` TEXT NOT NULL (bcrypt via passlib, `bcrypt<4.1`)
+   - `password_hash` TEXT NOT NULL (direct `bcrypt>=4.1.0`; JWT via `PyJWT>=2.9.0`)
    - `is_active` BOOLEAN NOT NULL DEFAULT TRUE
    - `created_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
 
@@ -80,28 +79,26 @@ flowchart LR
    - `artwork_code` TEXT UNIQUE NOT NULL (e.g., `A01`, or user/generated code for new uploads)
    - `product_id` UUID FK → `products(id)` NOT NULL
    - `title` TEXT NOT NULL
-   - `created_by_user_id` UUID FK → `users(id)` NOT NULL
+   - `created_by` UUID FK → `users(id)` NOT NULL
    - `created_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
 
 4. **`artwork_versions`**
    - `id` UUID PK
    - `artwork_id` UUID FK → `artworks(id)` NOT NULL
    - `version_number` INTEGER NOT NULL CHECK (`version_number >= 1`)
-   - `original_filename` TEXT NOT NULL
+   - `file_url` TEXT NOT NULL
    - `storage_key` TEXT NOT NULL
-   - `content_type` TEXT NOT NULL
-   - `file_size_bytes` BIGINT NOT NULL
    - `file_sha256` CHAR(64) NOT NULL
-   - `image_width` INTEGER NOT NULL
-   - `image_height` INTEGER NOT NULL
-   - `uploaded_by_user_id` UUID FK → `users(id)` NOT NULL
-   - `uploaded_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - `uploaded_by` UUID FK → `users(id)` NOT NULL
    - `workflow_status` `workflow_status` NOT NULL DEFAULT `'IN_REVIEW'`
-   - `current_stage` `approval_stage` NULL (NULL once `CHANGES_REQUESTED`, `READY_TO_PRINT`, or `SUPERSEDED`)
-   - `stage_entered_at` TIMESTAMPTZ NULL
-   - `ready_to_print_at` TIMESTAMPTZ NULL
-   - `superseded_at` TIMESTAMPTZ NULL
-   - **Constraint**: `UNIQUE (artwork_id, version_number)`
+   - `current_step_index` SMALLINT NULL (`1`–`5`, NULL once `CHANGES_REQUESTED`, `READY_TO_PRINT`, or `SUPERSEDED`)
+   - `current_step_started_at` TIMESTAMPTZ NULL
+   - `check_status` `check_status` NOT NULL DEFAULT `'PENDING'`
+   - `created_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   - **Constraints**:
+     - `UNIQUE (artwork_id, version_number)` (`uq_artwork_version_number`)
+     - `CHECK (version_number >= 1)` (`ck_version_number_positive`)
+     - `CHECK (current_step_index IS NULL OR (current_step_index >= 1 AND current_step_index <= 5))` (`ck_version_step_range`)
    - **Partial Unique Index**:
      ```sql
      CREATE UNIQUE INDEX uq_one_ready_to_print_per_artwork
@@ -111,59 +108,54 @@ flowchart LR
 
 5. **`check_runs`**
    - `id` UUID PK
-   - `artwork_version_id` UUID FK → `artwork_versions(id)` NOT NULL
-   - `triggered_by_user_id` UUID FK → `users(id)` NULL (NULL for CLI/batch runs)
+   - `version_id` UUID FK → `artwork_versions(id)` NOT NULL
    - `status` `check_run_status` NOT NULL
-   - `vision_provider` TEXT NULL (`gemini` / `openai` / `none`)
-   - `vision_model` TEXT NULL
-   - `ocr_engine` TEXT NOT NULL DEFAULT `'rapidocr-onnxruntime'`
-   - `ocr_payload_json` JSONB NULL (raw un-autocorrected tokens, bboxes, panel tags, pixel heights)
-   - `vision_payload_json` JSONB NULL (verbatim structured extraction JSON)
-   - `reconciled_payload_json` JSONB NULL
-   - `error_message` TEXT NULL
-   - `started_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
-   - `completed_at` TIMESTAMPTZ NULL
+   - `provider_used` VARCHAR(64) NULL (`gemini` / `openai` / `none`)
+   - `raw_extraction_json` JSONB NULL (verbatim structured extraction JSON)
+   - `ocr_metrics_json` JSONB NULL (raw un-autocorrected tokens, bboxes, panel tags, pixel heights)
+   - `cost_usd_estimate` NUMERIC(10, 6) NULL
    - `duration_ms` INTEGER NULL
+   - `error_message` TEXT NULL
+   - `created_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
 
 6. **`check_findings`**
    - `id` UUID PK
    - `check_run_id` UUID FK → `check_runs(id)` ON DELETE CASCADE NOT NULL
-   - `rule_code` TEXT NOT NULL (e.g., `1.1`, `1.2`, ..., `1.12`, `2.1`, `2.2`, `3.1`, `3.2`, `3.3`, `BONUS_EXPIRY_ORDER`, `BONUS_DUP_INGREDIENT`)
-   - `error_type` TEXT NOT NULL (UPPER_SNAKE_CASE, e.g., `MISSING_MRP`, `INGREDIENT_ORDER_MISMATCH`)
+   - `rule_id` VARCHAR(16) NOT NULL (e.g., `1.1`–`1.12`, `2.1`, `2.2`, `3.1`, `3.2`, `3.3`, bonus rule codes)
+   - `error_type` VARCHAR(64) NOT NULL (UPPER_SNAKE_CASE, e.g., `MISSING_MRP`, `INGREDIENT_ORDER_MISMATCH`)
    - `severity` `finding_severity` NOT NULL
-   - `panel` `finding_panel` NOT NULL DEFAULT `'UNKNOWN'`
+   - `panel` `panel_location` NOT NULL DEFAULT `'UNKNOWN'`
+   - `location_hint` VARCHAR(255) NOT NULL DEFAULT `''`
    - `detail` TEXT NOT NULL
-   - `evidence_json` JSONB NULL (expected vs observed values, bbox coords, font pixel heights, matched text)
-   - `source` `finding_source` NOT NULL
-   - `created_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
 
 7. **`approval_decisions`** (append-only, immutable via trigger)
    - `id` UUID PK
-   - `artwork_version_id` UUID FK → `artwork_versions(id)` NOT NULL
-   - `stage` `approval_stage` NOT NULL
-   - `decision` `approval_action` NOT NULL
-   - `decided_by_user_id` UUID FK → `users(id)` NOT NULL
+   - `version_id` UUID FK → `artwork_versions(id)` NOT NULL
+   - `step_order` SMALLINT NOT NULL (`1`–`5`)
+   - `role` `user_role` NOT NULL
+   - `reviewer_id` UUID FK → `users(id)` NOT NULL
+   - `decision` `approval_decision_type` NOT NULL (`APPROVED` | `REJECTED`)
    - `comment` TEXT NULL
-   - `stage_entered_at` TIMESTAMPTZ NOT NULL
+   - `step_started_at` TIMESTAMPTZ NOT NULL
    - `decided_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
-   - `stage_duration_seconds` NUMERIC(12, 3) NOT NULL CHECK (`stage_duration_seconds >= 0`)
+   - `duration_seconds` INTEGER NOT NULL CHECK (`duration_seconds >= 0`)
    - **CHECK Constraint**:
      ```sql
-     CONSTRAINT chk_reject_requires_comment
-     CHECK (decision <> 'REJECT' OR (comment IS NOT NULL AND btrim(comment) <> ''))
+     CONSTRAINT ck_rejection_requires_comment
+     CHECK (decision != 'REJECTED' OR length(trim(coalesce(comment, ''))) > 0)
      ```
 
 8. **`audit_logs`** (append-only, immutable via trigger + SHA-256 hash chain)
-   - `seq_id` BIGSERIAL UNIQUE NOT NULL (strict linear verification order)
-   - `id` UUID PK
-   - `event_type` TEXT NOT NULL (e.g., `USER_LOGIN`, `ARTWORK_CREATED`, `VERSION_UPLOADED`, `CHECK_RUN_COMPLETED`, `APPROVAL_RECORDED`, `VERSION_PROMOTED`, `VERSION_SUPERSEDED`)
-   - `actor_user_id` UUID FK → `users(id)` NULL
-   - `entity_type` TEXT NOT NULL
-   - `entity_id` TEXT NOT NULL
+   - `id` BIGSERIAL PK (strict linear verification order)
+   - `event_type` VARCHAR(64) NOT NULL (e.g., `USER_LOGIN`, `ARTWORK_CREATED`, `VERSION_UPLOADED`, `CHECK_RUN_COMPLETED`, `APPROVAL_RECORDED`, `VERSION_PROMOTED`, `VERSION_SUPERSEDED`)
+   - `entity_type` VARCHAR(32) NOT NULL
+   - `entity_id` VARCHAR(64) NOT NULL
+   - `actor_id` UUID FK → `users(id)` NULL
+   - `actor_role` VARCHAR(32) NULL
    - `payload_json` JSONB NOT NULL
-   - `created_at` TIMESTAMPTZ NOT NULL (UTC, microsecond precision)
-   - `prev_hash` CHAR(64) NOT NULL
-   - `entry_hash` CHAR(64) NOT NULL UNIQUE
+   - `prev_hash` VARCHAR(64) NOT NULL
+   - `entry_hash` VARCHAR(64) NOT NULL UNIQUE
+   - `created_at` TIMESTAMPTZ NOT NULL DEFAULT NOW() (UTC, microsecond precision)
 
 ### Database-Level Immutability Triggers
 Both `audit_logs` and `approval_decisions` are protected by PostgreSQL `BEFORE UPDATE OR DELETE` row-level triggers:
