@@ -13,6 +13,21 @@ from app.core.security import decode_access_token
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
+# Single source of truth for backend RBAC role groups.
+INTERNAL_ROLES: tuple[UserRole, ...] = (
+    UserRole.DESIGN_LEAD,
+    UserRole.BRAND_MANAGER,
+    UserRole.REGULATORY,
+    UserRole.QUALITY,
+)
+UPLOAD_ARTWORK_ROLES: tuple[UserRole, ...] = (UserRole.DESIGN_LEAD,)
+RECHECK_ARTWORK_ROLES: tuple[UserRole, ...] = INTERNAL_ROLES
+EXPORT_CONSOLIDATED_CSV_ROLES: tuple[UserRole, ...] = INTERNAL_ROLES
+AUDIT_VIEW_ROLES: tuple[UserRole, ...] = (
+    UserRole.REGULATORY,
+    UserRole.QUALITY,
+)
+
 
 def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(

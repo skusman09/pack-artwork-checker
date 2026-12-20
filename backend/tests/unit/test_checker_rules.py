@@ -852,6 +852,7 @@ def test_upload_auto_check_and_failure_resilience_and_recheck(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     headers = _login_headers(checker_api_client, "design1@packguard.test")
+    regulatory_headers = _login_headers(checker_api_client, "regulatory@packguard.test")
 
     # 1. Simulate external Vision API failure during upload -> upload still returns 201!
     def _failing_vision(_bytes: bytes):
@@ -874,8 +875,9 @@ def test_upload_auto_check_and_failure_resilience_and_recheck(
     assert body["workflow_status"] == WorkflowStatus.IN_REVIEW.value
     assert body["current_step_index"] == 1
 
-    # CHECK_FAILED audit event recorded and hash chain remains valid.
-    assert checker_api_client.get("/api/audit/verify", headers=headers).json()["valid"] is True
+    # CHECK_FAILED audit event recorded and hash chain remains valid (verified by Regulatory).
+    assert checker_api_client.get("/api/audit/verify", headers=headers).status_code == 403
+    assert checker_api_client.get("/api/audit/verify", headers=regulatory_headers).json()["valid"] is True
     failed_events = db_session.execute(
         select(AuditLog).where(AuditLog.event_type == "CHECK_FAILED")
     ).scalars().all()
@@ -960,7 +962,7 @@ def test_upload_auto_check_and_failure_resilience_and_recheck(
         select(AuditLog).where(AuditLog.event_type == "CHECK_COMPLETED")
     ).scalars().all()
     assert len(completed_events) == 2
-    assert checker_api_client.get("/api/audit/verify", headers=headers).json()["valid"] is True
+    assert checker_api_client.get("/api/audit/verify", headers=regulatory_headers).json()["valid"] is True
 
     # Workflow status MUST still be IN_REVIEW at Step 1.
     db_session.refresh(version_row)

@@ -16,7 +16,12 @@ from app.artworks.service import (
     list_artworks,
     upload_artwork_version,
 )
-from app.auth.deps import get_current_user
+from app.auth.deps import (
+    EXPORT_CONSOLIDATED_CSV_ROLES,
+    UPLOAD_ARTWORK_ROLES,
+    get_current_user,
+    require_roles,
+)
 from app.auth.models import User, UserRole
 from app.core.database import get_db
 
@@ -54,7 +59,7 @@ def upload_artwork_endpoint(
     title: str | None = Form(default=None),
     run_check: bool = Form(default=True),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(*UPLOAD_ARTWORK_ROLES)),
 ) -> ArtworkUploadResponse:
     """Upload a new artwork (v1) or revision (v2+) and start workflow fresh at Step 1."""
     return upload_artwork_version(
@@ -72,7 +77,7 @@ def upload_artwork_endpoint(
 @router.get("/export-csv")
 def export_all_artworks_csv_endpoint(
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_roles(*EXPORT_CONSOLIDATED_CSV_ROLES)),
 ) -> Response:
     """Export consolidated compliance report CSV (artwork,error_type,detail)."""
     csv_content = export_all_artworks_csv(db)
