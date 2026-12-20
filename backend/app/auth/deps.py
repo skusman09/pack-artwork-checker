@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User, UserRole
 from app.core.database import get_db
 from app.core.security import decode_access_token
-from app.workflow.constants import format_role_list, get_role_label
+from app.workflow.constants import format_role_list
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -75,10 +75,7 @@ def require_roles(*roles: UserRole) -> Callable[[User], User]:
             allowed_names = format_role_list(allowed)
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=(
-                    f"Your role ({get_role_label(current_user.role)}) does not have permission "
-                    f"to perform this action. Allowed roles: {allowed_names}."
-                ),
+                detail=f"Access denied. Allowed roles: {allowed_names}.",
             )
         return current_user
 

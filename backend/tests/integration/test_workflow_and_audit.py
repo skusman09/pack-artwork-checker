@@ -156,7 +156,7 @@ def test_upload_v1_blocks_self_approval_and_wrong_role(api_client: TestClient) -
         json={"comment": "Approving my own work"},
     )
     assert self_approve.status_code == 403
-    assert "cannot approve their own" in self_approve.json()["detail"].lower()
+    assert self_approve.json()["detail"] == "You cannot approve a version you uploaded."
 
     # Brand manager cannot approve Step 1 out of order -> 403.
     out_of_order = api_client.post(
@@ -165,8 +165,7 @@ def test_upload_v1_blocks_self_approval_and_wrong_role(api_client: TestClient) -
         json={"comment": "Jumping queue"},
     )
     assert out_of_order.status_code == 403
-    assert "Design Lead (Step 1)" in out_of_order.json()["detail"]
-    assert "Brand Manager" in out_of_order.json()["detail"]
+    assert out_of_order.json()["detail"] == "Waiting on Design Lead (Step 1)."
 
     # my_turn queue excludes uploader design1 and includes peer design2.
     d1_turn = api_client.get("/api/artworks?my_turn=true", headers=design1).json()
@@ -717,8 +716,7 @@ def test_rbac_endpoint_permission_matrix(api_client: TestClient) -> None:
             version_id = resp.json()["version_id"]
         else:
             assert resp.status_code == 403, f"Expected 403 for {role_name} upload, got {resp.status_code}"
-            assert role_name not in resp.json()["detail"]
-            assert "Allowed roles: Design Lead." in resp.json()["detail"]
+            assert resp.json()["detail"] == "Access denied. Allowed roles: Design Lead."
 
     # Read queue, artwork detail, products, and single-version CSV: all 5 roles allowed.
     for role_name, headers in headers_by_role.items():
@@ -737,8 +735,8 @@ def test_rbac_endpoint_permission_matrix(api_client: TestClient) -> None:
         assert resp.status_code == expected, f"{role_name} export-csv returned {resp.status_code}"
         if expected == 403:
             assert (
-                "Allowed roles: Design Lead, Brand Manager, Regulatory, Quality."
-                in resp.json()["detail"]
+                resp.json()["detail"]
+                == "Access denied. Allowed roles: Design Lead, Brand Manager, Regulatory, Quality."
             )
 
     # Recheck trigger: PRINT_VENDOR forbidden; internal roles pass RBAC (404 on unknown version UUID).

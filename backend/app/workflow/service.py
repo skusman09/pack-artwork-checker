@@ -53,13 +53,9 @@ def _ensure_in_review(version: ArtworkVersion) -> int:
 def _ensure_matching_role(step_index: int, actor: User) -> None:
     required_role = get_required_role(step_index)
     if required_role is None or actor.role != required_role:
-        expected = get_role_label(required_role)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                f"This version is awaiting approval from {expected} (Step {step_index}), "
-                f"not {get_role_label(actor.role)}."
-            ),
+            detail=f"Waiting on {get_role_label(required_role)} (Step {step_index}).",
         )
 
 
@@ -78,10 +74,7 @@ def approve_version(
     if actor.id == version.uploaded_by:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "The uploader cannot approve their own artwork version. "
-                "Another reviewer with this role must approve this step."
-            ),
+            detail="You cannot approve a version you uploaded.",
         )
 
     now = datetime.now(timezone.utc)

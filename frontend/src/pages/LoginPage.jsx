@@ -1,7 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Lock, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  DEMO_ACCOUNTS,
+  DEMO_LOGIN_ENABLED,
+  DEMO_LOGIN_PASSWORD,
+} from '../lib/demoAccounts';
 import { ROLE_META, WORKFLOW_STEPS } from '../lib/permissions';
 import { RolePill } from '../components/StatusPill';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
@@ -10,29 +15,54 @@ export function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const passwordInputRef = useRef(null);
   const from = location.state?.from?.pathname || '/';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [hint, setHint] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [activeDemoEmail, setActiveDemoEmail] = useState(null);
 
   if (user) {
     return <Navigate to={from} replace />;
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function executeLogin(targetEmail, targetPassword, demoEmail = null) {
     setError('');
+    setHint('');
     setSubmitting(true);
+    setActiveDemoEmail(demoEmail);
     try {
-      await login(email.trim(), password);
+      await login(targetEmail.trim(), targetPassword);
       navigate(from, { replace: true });
     } catch (err) {
       setError(err?.message || 'Unable to sign in. Please verify your email and password.');
     } finally {
       setSubmitting(false);
+      setActiveDemoEmail(null);
     }
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    executeLogin(email, password, null);
+  }
+
+  function handleDemoSelect(account) {
+    if (submitting) return;
+    setError('');
+    setEmail(account.email);
+
+    if (!DEMO_LOGIN_PASSWORD) {
+      setHint('Email filled. Enter the demo password to sign in.');
+      passwordInputRef.current?.focus();
+      return;
+    }
+
+    setPassword(DEMO_LOGIN_PASSWORD);
+    executeLogin(account.email, DEMO_LOGIN_PASSWORD, account.email);
   }
 
   return (
@@ -125,7 +155,7 @@ export function LoginPage() {
                 Sign in to workspace
               </h2>
               <p className="mt-1 text-xs text-ink-secondary">
-                Use your assigned reviewer credentials to access your approval queue.
+                Use your reviewer credentials to access your approval queue.
               </p>
             </div>
 
@@ -137,6 +167,15 @@ export function LoginPage() {
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   <span>{error}</span>
+                </div>
+              )}
+
+              {hint && !error && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-line bg-surface-muted/70 px-3.5 py-2 text-xs text-ink-secondary"
+                >
+                  {hint}
                 </div>
               )}
 
@@ -152,10 +191,11 @@ export function LoginPage() {
                   type="email"
                   required
                   autoComplete="email"
+                  disabled={submitting}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="reviewer@company.com"
-                  className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
+                  className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
                 />
               </div>
 
@@ -167,14 +207,16 @@ export function LoginPage() {
                   Password
                 </label>
                 <input
+                  ref={passwordInputRef}
                   id="login-password"
                   type="password"
                   required
                   autoComplete="current-password"
+                  disabled={submitting}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
+                  className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
                 />
               </div>
 
@@ -183,21 +225,69 @@ export function LoginPage() {
                 disabled={submitting}
                 className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <Lock className="h-4 w-4" />
-                {submitting ? 'Signing in…' : 'Sign In'}
+                {submitting && !activeDemoEmail ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )}
+                {submitting && !activeDemoEmail ? 'Signing in…' : 'Sign In'}
               </button>
             </form>
 
-            <div className="mt-6 border-t border-line pt-4">
-              <div className="mb-2.5 text-center text-[11px] font-medium uppercase tracking-wider text-ink-muted lg:text-left">
-                Authorized Reviewer Roles
+            {DEMO_LOGIN_ENABLED && (
+              <div className="mt-6 border-t border-line pt-4">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+                    Demo Reviewer Accounts
+                  </span>
+                  <span className="text-[10px] text-ink-muted">
+                    {DEMO_LOGIN_PASSWORD ? 'Click to sign in' : 'Click to fill email'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {DEMO_ACCOUNTS.map((account) => {
+                    const isActive = activeDemoEmail === account.email;
+                    return (
+                      <button
+                        key={account.email}
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => handleDemoSelect(account)}
+                        title={account.email}
+                        className={`group flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed ${
+                          isActive
+                            ? 'border-ink bg-surface-muted'
+                            : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/70 disabled:opacity-50'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${account.dotClass}`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate text-xs font-semibold text-ink">
+                              {account.label}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 pl-3 font-mono text-[10px] text-ink-muted">
+                            {account.capability}
+                          </div>
+                        </div>
+                        {isActive && (
+                          <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-ink-secondary" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <p className="mt-2.5 text-[11px] leading-relaxed text-ink-muted">
+                  Includes two Design Lead accounts to test the Step 1 no-self-approval rule.
+                </p>
               </div>
-              <div className="flex flex-wrap justify-center gap-1.5 lg:justify-start">
-                {WORKFLOW_STEPS.map((step) => (
-                  <RolePill key={step.role} role={step.role} />
-                ))}
-              </div>
-            </div>
+            )}
           </div>
         </div>
       </main>
