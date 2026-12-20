@@ -156,7 +156,7 @@ export function LoginPage() {
             <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
             <span>Overview</span>
           </Link>
-          <ThemeToggle showLabel />
+          <ThemeToggle />
         </div>
 
         <div className="flex w-full flex-1 flex-col items-center justify-center py-4">

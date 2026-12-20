@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronDown, Download, LogOut, Moon, Sun } from 'lucide-react';
+import { ChevronDown, Download, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { getShortUserName } from '../lib/format';
 import {
@@ -31,7 +30,6 @@ function getUserInitials(fullName) {
 
 export function AppLayout() {
   const { user, logout } = useAuth();
-  const { isDark, setTheme } = useTheme();
   const { canInstall, promptInstall } = usePwaInstall();
   const location = useLocation();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -211,38 +209,7 @@ export function AppLayout() {
                       </div>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <RolePill role={user.role} showDot />
-                        <div
-                          role="group"
-                          aria-label="Color theme"
-                          className="inline-flex h-7 shrink-0 items-center rounded-lg border border-line bg-surface-muted p-0.5 md:hidden"
-                        >
-                          <button
-                            type="button"
-                            aria-label="Light theme"
-                            aria-pressed={!isDark}
-                            onClick={() => setTheme('light')}
-                            className={`inline-flex h-full w-7 items-center justify-center rounded-md transition-colors ${
-                              !isDark
-                                ? 'bg-surface text-ink shadow-card dark:bg-surface-elevated dark:ring-1 dark:ring-white/10'
-                                : 'text-ink-secondary hover:text-ink'
-                            }`}
-                          >
-                            <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Dark theme"
-                            aria-pressed={isDark}
-                            onClick={() => setTheme('dark')}
-                            className={`inline-flex h-full w-7 items-center justify-center rounded-md transition-colors ${
-                              isDark
-                                ? 'bg-surface text-ink shadow-card dark:bg-surface-elevated dark:ring-1 dark:ring-white/10'
-                                : 'text-ink-secondary hover:text-ink'
-                            }`}
-                          >
-                            <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
+                        <ThemeToggle size="compact" className="md:hidden" />
                       </div>
                     </div>
 
