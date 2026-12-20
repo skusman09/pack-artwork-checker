@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <style>
+    .bg { fill: #18181b; }
+    .fg { color: #fafaf9; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #f4f4f1; }
+      .fg { color: #111113; }
+    }
+  </style>
+  <rect class="bg" width="32" height="32" rx="8" />
+  <g class="fg">
+    <path
+      d="M16 6L25 10.2V18.2C25 22.4 20.5 24.8 16 26.4C11.5 24.8 7 22.4 7 18.2V10.2L16 6Z"
+      stroke="currentColor"
+      stroke-width="2.1"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M16 6L25 10.2L16 13.8L7 10.2L16 6Z"
+      fill="currentColor"
+      fill-opacity="0.22"
+    />
+    <path
+      d="M7.6 10.5L16 14L24.4 10.5"
+      stroke="currentColor"
+      stroke-width="1.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-opacity="0.55"
+    />
+    <path
+      d="M11.8 19L14.7 21.8L20.6 15.8"
+      stroke="currentColor"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

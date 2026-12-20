@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Check, Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, Loader2, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   DEMO_ACCOUNTS,
@@ -8,6 +8,7 @@ import {
   DEMO_LOGIN_PASSWORD,
 } from '../lib/demoAccounts';
 import { ROLE_META, WORKFLOW_STEPS, getRoleDotClass } from '../lib/permissions';
+import { BrandMark } from '../components/ui/BrandMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 export function LoginPage() {
@@ -73,9 +74,7 @@ export function LoginPage() {
       {/* Left editorial compliance panel (desktop lg+) */}
       <aside className="hidden border-r border-line bg-surface-muted/45 lg:col-span-6 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:px-10 lg:py-8 xl:col-span-7 xl:px-16 xl:py-10">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-card">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
+          <BrandMark size={36} className="shadow-card" />
           <div className="leading-tight">
             <div className="text-base font-semibold tracking-tight text-ink">PackGuard</div>
             <div className="text-xs text-ink-muted">Pack Artwork Compliance</div>
@@ -152,9 +151,7 @@ export function LoginPage() {
           {/* Mobile / Tablet balanced top header row */}
           <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-card">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
+              <BrandMark size={36} className="shadow-card" />
               <div className="min-w-0 leading-tight">
                 <h1 className="truncate text-base font-semibold tracking-tight text-ink">
                   PackGuard

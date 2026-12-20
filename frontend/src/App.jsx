@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { BrandMark } from './components/ui/BrandMark';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { AppLayout } from './components/AppLayout';
 import { RoleRoute } from './components/RoleRoute';
@@ -10,16 +12,51 @@ import { QueuePage } from './pages/QueuePage';
 import { ArtworkDetailPage } from './pages/ArtworkDetailPage';
 import { AuditTrailPage } from './pages/AuditTrailPage';
 
+const COLD_START_HINT_DELAY_MS = 4000;
+
+function SessionBootSplash() {
+  const [showColdStartHint, setShowColdStartHint] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setShowColdStartHint(true),
+      COLD_START_HINT_DELAY_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 text-ink"
+    >
+      <span className="sr-only">Loading workspace</span>
+      <div className="relative flex h-16 w-16 items-center justify-center">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full border-2 border-line border-t-ink/60 animate-spin"
+        />
+        <BrandMark size={32} />
+      </div>
+      <p
+        aria-hidden={!showColdStartHint}
+        className={`mt-4 h-5 text-xs font-medium text-ink-muted transition-opacity duration-500 ${
+          showColdStartHint ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        Waking up workspace…
+      </p>
+    </div>
+  );
+}
+
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas text-sm text-ink-secondary">
-        Verifying session…
-      </div>
-    );
+    return <SessionBootSplash />;
   }
 
   if (!user) {
