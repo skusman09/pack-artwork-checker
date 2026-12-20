@@ -1,38 +1,38 @@
 # PackGuard — Build Log (`BUILD_LOG.md`)
 
-> Submission build log for **Pilgrim AI Intern Build Challenge — Project 03 (Pack Artwork Checker & Version Tracker)**. All metrics below are measured from live runs against the provided sample pack (`A01`–`A12` + `A02_v2`) and automated test suite.
+> Submission build log for **Pilgrim AI Intern Build Challenge — Project 03 (Pack Artwork Checker & Version Tracker)**. All metrics, milestones, and bugs below are derived strictly from live runs against the provided sample pack (`A01`–`A12` + `A02_v2`), the automated test suite, and repository commit history.
 
 ## 1. Problem & Target Users
 
-Before a D2C cosmetics pack goes to print, its flat artwork must clear legal declarations, legibility rules, and marketing-claim restrictions across five sequential teams:
+Before a D2C cosmetics pack goes to print, its flat dual-panel artwork must clear statutory declarations, legibility rules, and marketing-claim restrictions across five sequential teams:
 
-1. **Design Lead** — checks layout, branding, typography, and initiates revisions.
+1. **Design Lead** — checks layout, branding, typography, and uploads artwork revisions.
 2. **Brand Manager** — verifies product naming, variant copy, pricing, and claims alignment.
 3. **Regulatory** — validates statutory Indian cosmetics declarations (`Rules 1.1–1.12`) and prohibited claims (`Rules 3.1–3.3`).
 4. **Quality** — confirms batch/expiry formatting, manufacturing licence, ingredient order, and legibility (`Rules 2.1–2.2`).
 5. **Print Vendor** — performs the final pre-press check before locking the print-ready master.
 
-Running this over email and WhatsApp creates three concrete failure modes: files get lost and teams lose track of which version is final; handoffs stall for days because reviewers cannot see whose turn it is; and manual eye-checks miss single-field defects (missing net quantity, wrong MRP, `"Marketed by"` substituting for `"Manufactured by"`, or misspelled ingredients) that can stop an entire printed batch from being sold.
+Running reviews over email and chat causes lost versions, stalled handoffs with no ownership visibility, and missed single-field defects (wrong MRP, missing net quantity, `"Marketed by"` substituting for `"Manufactured by"`, or misspelled ingredients) that can spoil an entire print batch.
 
-**PackGuard** gives every role a shared queue showing what is waiting on them and how long each step took, runs a rule-cited hybrid compliance check in ~6 seconds per upload to assist reviewers, enforces strict role-ordered human signoffs (automation never marks an artwork ready to print), and stores every approval and state change in a tamper-evident, hash-chained audit trail.
+**PackGuard** gives every role a shared queue showing what is waiting on them and how long each step took, runs a rule-cited hybrid compliance check in ~6 seconds per upload to assist reviewers, enforces strict sequential human sign-offs (automation never marks artwork `READY_TO_PRINT`), and records every state change in a tamper-evident SHA-256 hash-chained audit ledger.
 
 ## 2. System Architecture & Data Flow
 
-PackGuard is structured as a **single monorepo** using a **Domain-Based Modular Monolith** (`backend/app/` modules: `core`, `auth`, `products`, `artworks`, `workflow`, `checker`, `audit`) paired with a React + Vite SPA (`frontend/`).
+PackGuard is a **single monorepo** organized as a **Domain-Based Modular Monolith** (`backend/app/` modules: `core`, `auth`, `products`, `artworks`, `workflow`, `checker`, `audit`) paired with an installable React + Vite PWA (`frontend/`).
 
 ```text
 +-----------------------+       HTTPS / JWT        +-----------------------------------------+
 |   Reviewer Browser    | -----------------------> |      FastAPI Backend (Render Docker)    |
 | React 18 + Vite + TW  | <----------------------- |         Modular Monolith (Py 3.12)      |
-|  (Cloudflare Pages)   |    JSON / CSV / Auth     | auth | products | artworks | workflow   |
+|  PWA (CF Pages)       |    JSON / CSV / Auth     | auth | products | artworks | workflow   |
 +-----------------------+                          |         checker | audit | core          |
                                                    +----+---------------+---------------+----+
                                                         |               |               |
                         +-------------------------------+               |               +-------------------------------+
                         v                                               v                                               v
         +-------------------------------+            +----------------------------------+            +---------------------------------+
-        |        PostgreSQL 16          |            |   Pluggable Object Storage       |            |   4-Stage Hybrid Check Engine   |
-        | 8 tables + 7 enums            |            | supabase | s3 | r2 | local       |            | 1. RapidOCR (ONNX, local CPU)   |
+        |   PostgreSQL 16 (NeonDB)      |            |   Pluggable Object Storage       |            |   4-Stage Hybrid Check Engine   |
+        | 8 tables + 7 enums            |            | r2 | s3 | supabase | local       |            | 1. RapidOCR (ONNX, local CPU)   |
         | Immutability triggers         |            | SHA-256 keyed binary storage     |            | 2. Vision LLM (verbatim JSON)   |
         | Advisory-locked SHA-256 chain |            +----------------------------------+            | 2.5 Bidirectional Reconciler    |
         | Partial unique FINAL index    |                                                            | 3. Deterministic Rules (1.1-3.3)|
@@ -41,73 +41,81 @@ PackGuard is structured as a **single monorepo** using a **Domain-Based Modular 
 ```
 
 ### Upload-to-Print Data Flow
-1. **Upload & Persist (`POST /api/artworks/upload`):** Validates MIME/size (PNG/JPEG, <=10 MB) and decodes via Pillow, hashes bytes (`SHA-256`), uploads to object storage, inserts `artwork_versions` starting at `IN_REVIEW` Step 1 (`DESIGN_LEAD`), appends `VERSION_UPLOADED` to `audit_logs`, and commits durably **before** calling any external AI service.
+1. **Upload & Durable Persist (`POST /api/artworks/upload`):** Validates MIME/size (PNG/JPEG, ≤10 MB), decodes via Pillow, hashes bytes (`SHA-256`), uploads to object storage, inserts `artwork_versions` at `IN_REVIEW` Step 1 (`DESIGN_LEAD`), appends `VERSION_UPLOADED` to `audit_logs`, and commits **before** calling any external AI service.
 2. **4-Stage Hybrid Check:** Runs `RapidOCR` (Stage 1: panel split, raw tokens, pixel font heights) → Vision LLM (Stage 2: verbatim JSON via Gemini primary with automatic OpenAI failover) → Bidirectional Reconciler (Stage 2.5: catches both silent LLM autocorrections and LLM phantom typos) → Deterministic Python Rules (Stage 3: `1.1–1.12`, `2.1–2.2`, `3.2–3.3`, bonus checks) → Selective Claim Matcher (Stage 4: batched LLM semantic check strictly for unmatched non-banned `Rule 3.1` claims).
-3. **Human 5-Step Signoff (`POST /api/versions/{id}/approve|reject`):** Enforces role order (`DESIGN_LEAD` → `BRAND_MANAGER` → `REGULATORY` → `QUALITY` → `PRINT_VENDOR`), blocks uploader self-approval (`403`), requires non-empty rejection comments (`422` + DB `CHECK`), records per-step turnaround seconds, and at Step 5 atomically locks the parent artwork (`FOR UPDATE`), marks prior finals `SUPERSEDED`, and promotes the new version to `READY_TO_PRINT`.
-4. **Tamper-Evident Audit & Export:** Every state change writes an immutable `audit_logs` entry inside the same transaction, serialized with `pg_advisory_xact_lock`. Reviewers can run `GET /api/audit/verify` at any time to recompute the full chain, or export compliant CSV reports matching `artwork,error_type,detail`.
+3. **Human 5-Gate Sign-Off (`POST /api/versions/{id}/approve|reject`):** Enforces strict role order (`DESIGN_LEAD` → `BRAND_MANAGER` → `REGULATORY` → `QUALITY` → `PRINT_VENDOR`), blocks uploader self-approval (`403`), requires non-empty rejection comments (`422` + SQL `CHECK`), records per-step turnaround seconds, and at Step 5 atomically locks the parent artwork (`FOR UPDATE`), marks prior finals `SUPERSEDED`, and promotes the new version to `READY_TO_PRINT`.
+4. **Tamper-Evident Audit & Fail-Closed Export:** Every state change writes an immutable `audit_logs` record inside the same DB transaction under `pg_advisory_xact_lock`. Reviewers run `GET /api/audit/verify` to recompute the full chain or download fail-closed `artwork,error_type,detail` CSV reports (`CHECK_FAILED` / `CHECK_PENDING` instead of false `NONE`).
 
-## 3. Key Engineering Decisions
+## 3. Chronological Milestone Summary
+
+Derived from `docs/ENGINEERING_JOURNAL.md` and `git log --oneline`:
+
+1. **Monorepo Scaffold & Architecture Lock (`dfe9207`–`ed27026`):** Initialized single-monorepo structure (`backend/`, `frontend/`, `data/`, `output/`), `.env.example`, `docker-compose.yml`, locked `docs/SPEC.md`, and committed the baseline challenge instructions untouched.
+2. **Database Schema, Migrations & Invariants (`db527bf`–`3e82bc7`):** Switched to direct `bcrypt` + `PyJWT` for Python 3.12+/3.13+ compatibility; authored 8 SQLAlchemy 2.0 models, 7 PostgreSQL enums, Alembic `0001_initial_schema.py`, row-level `BEFORE UPDATE OR DELETE` immutability triggers (`audit_logs`, `approval_decisions`), `ck_rejection_requires_comment`, partial unique index `uq_one_ready_to_print_per_artwork`, idempotent product/user seeder (8 SKUs + 6 accounts), and DB invariant pytest suite.
+3. **Auth, Audit Ledger, Storage & 5-Step Workflow API (`fa2c94f`–`fbe3a67`):** Built advisory-locked SHA-256 hash-chained audit service + `GET /api/audit/verify`, JWT auth + RBAC deps, product catalog API, pluggable storage adapters (`local`, `r2`/`s3`, `supabase`), versioned uploads, fail-safe CSV exports, 5-step approval engine with atomic `SUPERSEDED` promotion, and end-to-end workflow/RBAC/audit pytest suite.
+4. **4-Stage Hybrid Compliance Checker & Live Evaluation (`7c72d5e`–`1279efc`):** Implemented `RapidOCR` spatial font metrics, `httpx` + `tenacity` Vision LLM client (Gemini primary, OpenAI fallback, quota fast-fail), bidirectional anti-autocorrect reconciler, deterministic rules `1.1–3.3` + bonus checks, selective `Rule 3.1` claim matcher, upload/recheck wiring, unit tests, and `batch_evaluate.py` generating `output/check_results.csv` (`A01`–`A12` + `A02_v2`).
+5. **Frontend Workspace & Docker/Pre-Deploy Hardening (`d7dd009`–`c2bd249`):** Scaffolded React 18 + Vite 6 + Tailwind 3 + React Router 6 reviewer workspace (`LoginPage`, `QueuePage`, `ArtworkDetailPage`, `AuditTrailPage`, `UploadArtworkModal`), added slim Python 3.12 `Dockerfile`/`entrypoint.sh`, fixed `export_all_artworks_csv` N+1 query, organized tests into `unit/` and `integration/`, hardened `DATABASE_URL` normalization, Alembic `%`-interpolation, JWT startup fail-fast, CORS headers, fail-closed CSV exports, non-master `variant_front` banned-claim scans, and NeonDB + Cloudflare R2 config.
+6. **UI Design System, RBAC Polish & Responsive Layouts (`6c55c34`–`c63203b`):** Added Light/Dark semantic token system, role route guards, human-readable permission copy, dual Design Lead demo login pills (fill-only, no auto-login), top-nav shell, connected approval stepper, portal artwork lightbox, neutral role pills with distinct dots, responsive mobile/tablet/desktop layouts, and a single-row `56px` mobile top bar (`Queue | Audit` segmented control + unified account popover).
+7. **Brand Identity, PWA, Landing Page & Final Polish (`41cbdf8`–present):** Added custom theme-aware `BrandMark` SVG + minimal `SessionBootSplash`, installable PWA (`vite-plugin-pwa`, static PNG icons, dynamic `theme-color`, `NetworkOnly` API caching, in-menu `Install App`), public minimalist `LandingPage` at `/` with safe YouTube/Loom/MP4 `WalkthroughPlayer` and `/queue` routing, zero-scroll balanced `LoginPage` proportions, stronger light-mode borders/contrast, standardized single-button icon-only `ThemeToggle`, subtle bordered navbar CTA (`Workspace`/`Sign In`), and finalized `README.md` / `BUILD_LOG.md`.
+
+## 4. Key Engineering Decisions & Tradeoffs
 
 | Decision | Options Considered | Why This Choice |
 |---|---|---|
-| **Hybrid RapidOCR + Vision LLM + Python Rules** | Single-prompt Vision LLM vs pure OCR + regex vs hybrid pipeline | Single Vision LLM prompts silently autocorrect typos (breaking Rule 2.2), cannot reliably measure relative font pixel heights (Rule 2.1), and produce inconsistent verdicts. Separating spatial OCR, verbatim extraction, deterministic Python rule code, and narrow Rule 3.1 semantic checks maximizes accuracy, explainability, rule citations, and auditability at minimal token cost. |
-| **Database-level integrity guarantees** | Application-level checks only vs DB triggers + locks + constraints | PostgreSQL `BEFORE UPDATE OR DELETE` row-level triggers protect both `audit_logs` and `approval_decisions` even against bugs or direct SQL edits. A transaction-scoped `pg_advisory_xact_lock` prevents concurrent SHA-256 chain forks. `ck_rejection_requires_comment` enforces rejection reasons in SQL. `uq_one_ready_to_print_per_artwork` partial unique index plus `SELECT ... FOR UPDATE` at Step 5 guarantees at most one final version per artwork. |
-| **`rapidocr-onnxruntime` + slim Docker (`libgl1`)** | EasyOCR / PyTorch vs Tesseract vs RapidOCR (ONNX Runtime) | EasyOCR pulls PyTorch (~1.5–2 GB disk/RAM), risking OOM crashes on 512 MB free-tier containers. `rapidocr-onnxruntime` runs lightweight ONNX models on CPU with fast startup and minimal OS deps (`libgl1`, `libglib2.0-0`, `libgomp1`) in `python:3.12-slim`. |
-| **Direct `bcrypt` + `PyJWT`** | `passlib[bcrypt]` + `python-jose` vs direct `bcrypt` + `PyJWT` | `passlib 1.7.4` breaks on `bcrypt>=4.1` (`__about__` removal) and `python-jose` carries legacy Python 3.12+ maintenance friction. Direct `bcrypt>=4.1.0` and `PyJWT>=2.9.0` are simpler, maintained, and smaller. |
-| **`@rollup/wasm-node` alias for Vite** | Native Rollup binary vs WASM Rollup | Windows Application Control blocked the native `rollup.win32-x64-msvc.node` addon during local builds. Aliasing `rollup` to `npm:@rollup/wasm-node@^4.71.1` works identically across Windows dev machines and Cloudflare Pages Linux CI with zero code changes. |
-| **6 seeded demo accounts (2 Design Leads)** | 5 accounts (1 per role) vs 6 accounts (2 `DESIGN_LEAD`) | Because uploaders are blocked from approving their own artwork (`403`), seeding two Design Leads lets reviewers verify **both** self-approval blocking (Design Lead 1 uploads and is blocked) and valid Step 1 signoff (Design Lead 2 approves) in one end-to-end flow. |
-| **Modular Monolith + Batch SQL Loading** | Microservices vs modular monolith | Microservices add deployment cost and latency on free tiers without helping a small compliance team. Domain modules under `backend/app/` keep clear boundaries. During our Step 6 audit, `export_all_artworks_csv` was refactored from `2 + 2N` loop queries to a constant `4` batch SQL queries (verified by a query-count regression test). |
+| **Hybrid RapidOCR + Vision LLM + Python Rules** | Single-prompt Vision LLM vs pure OCR + regex vs hybrid pipeline | Single Vision prompts silently autocorrect typos (`Rule 2.2`), cannot reliably measure relative font pixel heights (`Rule 2.1`), and produce non-deterministic verdicts. Splitting spatial OCR, verbatim extraction, deterministic Python rules, and narrow `Rule 3.1` checks maximizes precision, rule traceability, and cost efficiency. |
+| **5-gate sequential state machine + Step 1 maker-checker guard** | Flexible parallel approvals vs strict sequential gates; 5 vs 6 demo accounts | Cosmetics compliance requires ordered handoffs (`DESIGN_LEAD` → `BRAND_MANAGER` → `REGULATORY` → `QUALITY` → `PRINT_VENDOR`) and prohibits uploaders from approving their own work (`403`). Seeding **2 Design Leads** allows testing both self-approval blocking and valid Step 1 sign-off in one session. |
+| **DB-level SHA-256 ledger integrity** | App-only checks vs PostgreSQL triggers + advisory lock + constraints | `BEFORE UPDATE OR DELETE` row-level triggers protect `audit_logs` and `approval_decisions` even against bugs or direct SQL edits; `pg_advisory_xact_lock(9001)` serializes chain appends to prevent forks; `ck_rejection_requires_comment` and `uq_one_ready_to_print_per_artwork` enforce workflow invariants in SQL. |
+| **`NetworkOnly` PWA caching for live compliance state** | Stale-while-revalidate / cache-first API responses vs `NetworkOnly` | Caching `/api/*` or `*.onrender.com/*` responses risks displaying stale approval steps, findings, or audit-chain status after another reviewer acts. Pre-caching static app assets while forcing `NetworkOnly` on API calls delivers installability without compromising compliance accuracy. |
+| **Single-row `56px` mobile nav over double-row/drawer** | Hamburger drawer vs two-row header vs single-row `56px` top bar | A single `h-14` (`56px`) bar with `grid-cols-[1fr_auto_1fr]` dead-centers the compact `Queue | Audit` segmented toggle for multi-route roles (`REGULATORY`, `QUALITY`), keeps content maximally visible on `360px` screens, and consolidates profile/theme/install/sign-out into one unified popover. |
+| **Light/Dark token parity & single-icon `ThemeToggle`** | Per-component colors + dual `[Sun | Moon]` popover switch vs CSS variable tokens + shared icon button | RGB triplet CSS custom properties (`:root` / `.dark`) keep semantic colors consistent across every surface, `BrandMark`, and dynamic `<meta name="theme-color">`, while a single icon-only `ThemeToggle` (`h-9 w-9` bar, `h-7 w-7` popover) eliminates UI drift across Landing, Login, desktop header, and mobile popover. |
+| **`rapidocr-onnxruntime` + slim Docker & WASM Rollup** | EasyOCR/PyTorch vs ONNX Runtime; native Rollup vs `@rollup/wasm-node` | EasyOCR/PyTorch (~1.5–2 GB RAM/disk) risks OOM on 512 MB free-tier containers; `rapidocr-onnxruntime` runs lightweight CPU ONNX with `libgl1`, `libglib2.0-0`, `libgomp1`. Aliasing `rollup` to `@rollup/wasm-node` bypasses Windows Application Control blocks while building identically on Linux CI. |
+| **Direct `bcrypt` + `PyJWT` & modular monolith** | `passlib` + `python-jose` + microservices | Avoids `passlib`/`bcrypt>=4.1` breakage and microservice overhead on free tiers. Domain modules keep boundaries clean; `export_all_artworks_csv` was refactored from `2 + 2N` loop queries to constant batch SQL queries (`4` SELECTs without failed versions, `<= 5` batch queries with mixed failed statuses). |
 
-## 4. Cases Handled (Including Edge Cases Beyond the Brief)
+## 5. Cases Handled & Live Evaluation (`output/check_results.csv`)
 
-All rules are implemented as isolated, general-purpose validators in `backend/app/checker/rules.py` with **zero hardcoded artwork answers** and **dynamic SKU resolution** against `data/product_master.csv`.
-
-### Sample Pack Evaluation (`output/check_results.csv`)
-Live evaluation ran all 12 numbered artworks (`A01`–`A12`) plus revised `A02_v2` end-to-end through the real pipeline (`gemini-3.5-flash-lite`), producing **20 finding/status rows** in `output/check_results.csv`:
+All rules run as general-purpose validators in `backend/app/checker/rules.py` with **zero hardcoded artwork answers** and **dynamic SKU resolution** against `data/product_master.csv`.
 
 - **Clean packs (`NONE`):** `A01`, `A08`, `A12` — 0 false alarms.
-- **Defective packs caught (100% of pack defects):**
-  - `A02` → `MRP_MISMATCH` (`Rule 1.3`: Rs 499 vs master Rs 449).
-  - `A02_v2` (revised v2) → `PASS`, 0 findings (`MRP_MISMATCH` resolved).
+- **Defective packs caught (all defects in `A02`–`A07`, `A09`–`A11`):**
+  - `A02` → `MRP_MISMATCH` (`Rule 1.3`: Rs 499 vs master Rs 449); `A02_v2` → `PASS` (0 findings, resolved).
   - `A03` → `MISSING_NET_QUANTITY` (`Rule 1.2`).
   - `A04` → `BANNED_MEDICAL_CLAIM` (`Rule 3.2`: `'Cures'`), `BANNED_ABSOLUTE_CLAIM` (`Rule 3.3`: `'100%'`, `'guaranteed'`).
   - `A05` → `MISSING_INGREDIENT` (`Rule 1.11`: `'Ascorbyl Glucoside'`).
   - `A06` → `MISSING_BATCH_NUMBER` (`Rule 1.5`), `MISSING_EXPIRY_DATE` (`Rule 1.7`).
   - `A07` → `PRODUCT_NAME_SPELLING_ERROR` (`Rule 1.1`/`2.2`: `'Niacinamde'`), `INGREDIENT_SPELLING_ERROR` (`Rule 2.2`/`1.11`: `'Niacinamde'`), `HEADING_SPELLING_ERROR` (`Rule 2.2`: `'DIRECTONS'`).
   - `A09` → `NET_QUANTITY_UNIT_MISMATCH` (`Rule 1.2`: `'200 g'` vs liquid master `'200 ml'`).
-  - `A10` → `MISSING_MANUFACTURER_DETAILS` (`Rule 1.8`, explicitly noting `'Marketed by'` does not substitute), `MISSING_MFG_LICENCE` (`Rule 1.9`), `MISSING_CUSTOMER_CARE` (`Rule 1.10`).
+  - `A10` → `MISSING_MANUFACTURER_DETAILS` (`Rule 1.8`, `"Marketed by"` does not substitute), `MISSING_MFG_LICENCE` (`Rule 1.9`), `MISSING_CUSTOMER_CARE` (`Rule 1.10`).
   - `A11` → `MISSING_INCLUSIVE_OF_TAXES` (`Rule 1.4`), `MRP_FONT_TOO_SMALL` (`Rule 2.1`: OCR `14.0px` vs ingredients `19.5px`).
+- **Edge cases beyond the brief:** `EXPIRY_BEFORE_MFG_DATE` multi-format date parsing; `DUPLICATE_INGREDIENT`; `NET_QUANTITY_PANEL_MISMATCH` (front vs back); `"Marketed by"` vs `"Manufactured by"` + 6-digit Indian PIN check; normalized MRP currency parsing (`Rs`/`₹`) rejecting bare numbers; British spelling (`Moisturiser`, `CAUTIONS`) and SKU-specific `approved_claims` exemptions; non-master `variant_front` banned-claim scan; fail-closed CSV export (`CHECK_FAILED`/`CHECK_PENDING`); durable `HTTP 201` upload preserving `check_status = FAILED` on API outages with one-click recheck.
 
-### Edge Cases Handled Beyond the Brief
-- **`expiry <= mfg_date` validation:** Parses `MM/YYYY`, `MM-YYYY`, `MM.YYYY`, `MM/YY`, and `Mon YYYY` and emits `EXPIRY_BEFORE_MFG_DATE` when expiry is not strictly after manufacturing date.
-- **Duplicate ingredients (`DUPLICATE_INGREDIENT`):** Flags repeated ingredient entries within the printed list.
-- **Front vs back net-quantity mismatch (`NET_QUANTITY_PANEL_MISMATCH`):** Cross-checks both panels independently against each other and against master units (`ml`/`l` liquids vs `g`/`kg` creams/gels/solids).
-- **`"Marketed by"` vs `"Manufactured by"` distinction:** Vision prompt and `Rule 1.8` explicitly isolate `"Marketed by"` so brand-office addresses cannot falsely satisfy the statutory manufacturer requirement (plus 6-digit Indian PIN code validation).
-- **Price formatting & currency normalization:** Accepts `MRP Rs 499`, `MRP Rs. 499.00`, `MRP ₹499`, and `₹499/-` equivalently (`499.00 == 499`) while rejecting unprefixed numbers (`MRP 499`).
-- **Valid British spellings & SKU-specific claim exemptions:** Accepts `Moisturiser` and `CAUTIONS`/`CAUTION` without false spelling errors; exempts `Rule 3.2`/`3.3` terms (such as `Clinically proven` or `Dermatologically tested`) **only** when verbatim-listed in that SKU's `approved_claims`.
-- **Resilient `FAILED` check state on API outage:** Upload commits durably (`HTTP 201`) **before** invoking RapidOCR/Vision LLM. If external providers time out or fail, the version is preserved with `check_status = FAILED`, an immutable `CHECK_FAILED` audit event is logged, and reviewers can recover with one click (`POST /api/versions/{id}/recheck`) without re-uploading.
+## 6. Notable Bugs Caught & Resolved During Verification
 
-## 5. What Didn't Work & Where AI Was Corrected
+- **Cross-section OCR contamination (`Cocos` → `cool` on `A02`, `A02_v2`, `A09`):** Concatenated RapidOCR token `'CocosNucifera'` caused full-panel reconciliation to match `'Cocos'` against `'cool'` in `CAUTION` (`edit_dist=2` on 5 chars). Fixed by scoping ingredient reconciliation to the `INGREDIENTS` block, adding whitespace-stripped substring checks, restricting headings to `<= 3` words, and tightening edit distance (`1` for 5–6 chars, `2` for `>= 7`).
+- **Vision LLM phantom typo (`Ascorbyil Glucoside` on `A12`):** `gemini-3.5-flash-lite` hallucinated an extra `'i'` while high-confidence (`0.93`) RapidOCR read exact `'AscorbylGlucoside'`. Fixed by making Stage 2.5 reconciliation **bidirectional** (catching both LLM autocorrections and LLM phantom typos).
+- **Master variant flagged as unapproved claim (`72-hour hydration` on `A08`):** Fixed by excluding claims matching authoritative `product_master.variant` verbatim (never trusting extracted `variant_front`).
+- **Provider quota fast-fail & model deprecation:** Classified HTTP `429 insufficient_quota` / `"no credits remaining"` as non-retryable `_FatalProviderError` for instant failover, and updated default `GEMINI_MODEL` after `gemini-2.5-flash` returned `HTTP 404` for new keys recommending `gemini-3.5-flash-lite`.
+- **N+1 CSV export & batch timer bug:** Refactored `export_all_artworks_csv` from `2 + 2N` loop queries to constant batch queries (verified by query-count regression test) and fixed `batch_evaluate.py` to measure full Stage 1–4 wall-clock duration.
+- **Pre-deploy DB & Alembic hardening (`a0888f4`):** Normalized bare `postgres://` / `postgresql://` URLs to `postgresql+psycopg://`, bypassed `ConfigParser` `%`-interpolation in `alembic/env.py` for URL-encoded passwords, added startup `JWT_SECRET_KEY` fail-fast via FastAPI `lifespan`, stripped trailing slashes in CORS origins + exposed `Content-Disposition`, and made CSV exports fail closed. Also restored accidentally omitted `target_metadata = Base.metadata` in `alembic/env.py` caught by tests.
+- **Windows Application Control native addon blocks:** Invoked Python tools via `python -m ...` (bypassing blocked `pip.exe` shim) and aliased `rollup` to `@rollup/wasm-node`.
+- **Frontend layout, contrast & focus fixes:**
+  - Replaced `md:ring-0` with `max-md:ring-2 max-md:ring-ink/20` on mobile account trigger so desktop keyboard `focus-visible` rings stay intact.
+  - Removed the auto-login behavior and layout-shifting selection banner on `LoginPage` (`0.00px` shift on demo card click).
+  - Eliminated the split-pane center scrollbar and absolute-positioned `ThemeToggle` overlap on `LoginPage` by switching to natural `min-h-screen` flow and a flex top bar.
+  - Strengthened light-mode borders (`border-zinc-300/90`), eyebrows, step numbers, stepper rails (`bg-zinc-300`), and node rings (`border-zinc-400 text-zinc-800`) on `LandingPage`, `WalkthroughPlayer`, and `LoginPage`; isolated the `#walkthrough` embed frame with `bg-black` to avoid subpixel seams.
+  - Consolidated duplicated `[Sun | Moon]` popover switch and `showLabel` login toggle into one shared icon-only `ThemeToggle` component.
+  - Fixed `SessionBootSplash` test race and confirmed via `MutationObserver` that unauthenticated `/` loads bypass the boot splash completely.
 
-1. **Cross-section OCR contamination (`Cocos` → `cool`):** On `A02`, `A02_v2`, and `A09`, RapidOCR concatenated `"Cocos Nucifera"` into `'CocosNucifera'`, leaving exact `"cocos"` missing from word tokens. The initial full-panel reconciler matched `'Cocos'` against `'cool'` from the `CAUTION` block (`"Store in a cool, dry place."`, `edit_dist=2` on a 5-char word), corrupting a valid ingredient. **Fix:** Scoped ingredient reconciliation strictly to the `INGREDIENTS` section block (`extract_ingredients_block_tokens`), added whitespace-stripped substring confirmation (`word_lower in compact_text`), restricted heading checks to short heading lines (`<= 3` words), and tightened edit distance to `1` for 5–6 char words (`2` only for `>= 7` chars).
-2. **Vision LLM phantom typo (`Ascorbyil Glucoside` on `A12`):** `gemini-3.5-flash-lite` hallucinated an extra `'i'` in `'Ascorbyl Glucoside'`, even though high-confidence (`0.93`) RapidOCR read exact `'AscorbylGlucoside'`. **Fix:** Upgraded Stage 2.5 reconciliation to **bidirectional** — Direction A catches silent LLM autocorrections (OCR typo vs clean Vision word), and Direction B catches LLM phantom typos (Vision typo vs high-confidence `>= 0.80` section-scoped OCR exact master word).
-3. **Master variant subtitle flagged as unapproved claim (`72-hour hydration` on `A08`):** Gemini placed the SKU's authoritative `variant` subtitle (`72-hour hydration`) inside `claims_found`, creating a false `UNAPPROVED_CLAIM`. **Fix:** Excluded claims matching `product_master.variant` verbatim (never trusting extracted `variant_front`, so unauthorized claims placed in a pack subtitle are still flagged).
-4. **Provider quota fast-fail & model deprecation:** HTTP `429 insufficient_quota` on a fallback provider originally wasted 3 exponential-backoff retry cycles before failing over. Also, `gemini-2.5-flash` returned `HTTP 404` for new API keys recommending `gemini-3.5-flash-lite`. **Fix:** Classified quota-exhaustion errors as non-retryable `_FatalProviderError` for instant failover, and updated default `GEMINI_MODEL` to `gemini-3.5-flash-lite`.
-5. **Windows Application Control native addon blocks:** Local Windows policy blocked both the `pip.exe` shim and Rollup's native `.node` binary. **Fix:** Standardized Python commands on `python -m ...` and aliased `rollup` to `@rollup/wasm-node` in `frontend/package.json`.
-6. **Batch runner timing bug & `export_all_artworks_csv` N+1 query:** An early version of `batch_evaluate.py` timed only Stage 2.5–4 instead of full wall-clock time; fixed to measure Stage 1–4 end to end. During Step 6 review, `export_all_artworks_csv` was found executing `2 + 2N` SQL queries inside a loop and refactored to constant `4` batch queries.
+## 7. Known Limitations & Next Steps
 
-## 6. Known Limitations & Next Steps
+- **Synchronous check execution (~6s/upload):** Suitable for single uploads; bulk multi-SKU uploads should move to async background workers (Celery/ARQ + Redis) with live progress streaming.
+- **No bounding-box overlay in the inspector:** RapidOCR already stores token `bbox` coordinates inside `ocr_metrics_json`; rendering clickable highlight overlays on the dual-panel viewer is the highest-impact next UX feature.
+- **Local auth only (no SSO/OIDC) and no SLA alerts:** Production rollout would add enterprise SSO, idle-step notifications (>24h wait), and print-vendor webhooks.
+- **English/Indian label rules only:** Regional-language labels (Hindi/Marathi) require multilingual OCR tuning and translated keyword dictionaries.
+- **Render free-tier cold starts:** Idle free containers sleep and incur ~30–50s wake-up latency (UI fades in `"Waking up workspace…"` after 4s during auth bootstrap).
 
-- **Synchronous check execution (~6s/upload):** Running RapidOCR + Vision LLM inside the upload HTTP request works well for single uploads, but bulk multi-SKU uploads should move to async background workers (Celery/ARQ + Redis) with SSE or WebSocket progress updates.
-- **No bounding-box overlay on the image viewer:** RapidOCR already stores token coordinates (`bbox`) inside `ocr_metrics_json`; rendering clickable highlight rectangles on the split-view inspector is the highest-impact UX next step.
-- **Local auth only (no SSO/OIDC) and no push alerts:** Production rollout would add enterprise SSO (Google/Okta), email/Slack SLA alerts when an artwork waits >24 hours on a role, and webhook notifications for print vendors.
-- **Single-language pack rules:** Current rules handle English/Indian cosmetics packs (`Rules 1.1–3.3`); extending to regional-language labels (Hindi/Marathi) requires multilingual OCR tuning and translated keyword dictionaries.
-- **Render free-tier cold starts:** Free containers spin down when idle; first request after sleep incurs ~30–50s wake-up latency.
+## 8. Estimated Running Cost
 
-## 7. Estimated Running Cost
-
-### Measured Live Evaluation (`gemini-3.5-flash-lite`)
-Pricing basis: `$0.30` / 1M input tokens, `$2.50` / 1M output tokens (published Gemini Developer API rates; OpenAI `gpt-4o-mini` fallback is `$0.15` / `$0.60` per 1M tokens).
+Measured live evaluation using `gemini-3.5-flash-lite` (`$0.30` / 1M input, `$2.50` / 1M output tokens; `gpt-4o-mini` fallback: `$0.15` / `$0.60` per 1M tokens). RapidOCR runs locally on CPU with **$0 per-page fee**.
 
 | Metric | Measured Value |
 |---|---|
@@ -116,12 +124,8 @@ Pricing basis: `$0.30` / 1M input tokens, `$2.50` / 1M output tokens (published 
 | Total LLM cost (13 artworks) | `$0.030388` |
 | **Average LLM cost / artwork** | **`$0.002338`** |
 
-### Projected Monthly Cost
-
-| Scale | AI API Spend (Est.) | Hosting (Supabase + Render + Cloudflare Pages) | Estimated Total |
+| Scale | AI API Spend (Est.) | Hosting (Free vs Paid Tiers) | Estimated Total |
 |---|---|---|---|
-| **Prototype / Demo** (free tiers) | ~`$0.12` (50 checks) | `$0/mo` | **~`$0.12/mo`** |
-| **500 checks / month** | ~`$1.17` (~₹100) | `$0/mo` free tier or ~`$25–$45/mo` paid (no cold starts) | **~`$1.17` (free tier) / `$26–$46` (paid)** |
-| **5,000 checks / month** | ~`$11.69` (~₹1,000) | ~`$25–$45/mo` paid always-on tiers | **~`$37–$57/mo`** |
-
-RapidOCR runs locally on CPU inside the backend container with **zero per-page OCR fee**, keeping marginal cost dominated solely by the concise JSON Vision extraction and selective Stage 4 claim check.
+| **Prototype / Demo** (free tiers) | ~`$0.12` (50 checks) | `$0/mo` (NeonDB + R2 + Render + CF Pages) | **~`$0.12/mo`** |
+| **500 checks / month** | ~`$1.17` (~₹100) | `$0/mo` free tier or ~`$25–$45/mo` paid always-on | **~`$1.17` (free) / `$26–$46` (paid)** |
+| **5,000 checks / month** | ~`$11.69` (~₹1,000) | ~`$25–$45/mo` paid always-on | **~`$37–$57/mo`** |

@@ -44,7 +44,7 @@ export function LandingPage() {
   const { user } = useAuth();
   const workspacePath = getDefaultHomePath();
   const primaryTo = user ? workspacePath : '/login';
-  const topCtaLabel = user ? 'Open Queue' : 'Sign In';
+  const topCtaLabel = user ? 'Workspace' : 'Sign In';
 
   function handleScrollToWalkthrough() {
     document
@@ -71,10 +71,9 @@ export function LandingPage() {
             <ThemeToggle />
             <Link
               to={primaryTo}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold whitespace-nowrap text-accent-fg shadow-card transition-colors hover:bg-accent-hover sm:text-sm"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-zinc-300/90 bg-surface px-3.5 text-xs font-semibold whitespace-nowrap text-ink shadow-sm transition-colors hover:border-zinc-400 hover:bg-surface-muted sm:text-sm dark:border-line-strong dark:shadow-none"
             >
-              <span>{topCtaLabel}</span>
-              {user && <ArrowRight className="h-3.5 w-3.5 shrink-0" />}
+              {topCtaLabel}
             </Link>
           </div>
         </div>
