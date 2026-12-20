@@ -341,37 +341,39 @@ export function ArtworkDetailPage() {
             )}
           </div>
 
-          {/* Version selector chips */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label="Artwork versions">
-            {sortedVersions.map((v) => {
-              const active = v.id === selectedVersion.id;
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setSelectedVersionId(v.id);
-                    setShowRejectBox(false);
-                    setSeverityFilter('ALL');
-                    setActionError('');
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'border-accent bg-accent text-accent-fg'
-                      : 'border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink'
-                  }`}
-                >
-                  <span className="font-mono tabular-nums">v{v.version_number}</span>
-                  <span className="opacity-50">·</span>
-                  <span className="text-[10px] uppercase tracking-wide">
-                    {v.workflow_status.replace(/_/g, ' ')}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {/* Version selector chips (only shown when multiple versions exist) */}
+          {sortedVersions.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label="Artwork versions">
+              {sortedVersions.map((v) => {
+                const active = v.id === selectedVersion.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setSelectedVersionId(v.id);
+                      setShowRejectBox(false);
+                      setSeverityFilter('ALL');
+                      setActionError('');
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-accent bg-accent text-accent-fg'
+                        : 'border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink'
+                    }`}
+                  >
+                    <span className="font-mono tabular-nums">v{v.version_number}</span>
+                    <span className="opacity-50">·</span>
+                    <span className="text-[10px] uppercase tracking-wide">
+                      {v.workflow_status.replace(/_/g, ' ')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {canUploadRevision && (

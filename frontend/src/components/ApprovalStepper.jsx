@@ -4,11 +4,6 @@ import { formatDuration, formatTimestamp } from '../lib/format';
 import { WORKFLOW_STEPS } from '../lib/permissions';
 import { WorkflowStatusPill } from './StatusPill';
 
-function shortReviewerName(fullName) {
-  if (!fullName) return 'Reviewer';
-  return fullName.split('—')[0].trim();
-}
-
 function getProgressLabel({
   workflowStatus,
   currentStepIndex,
@@ -114,7 +109,7 @@ export function ApprovalStepper({
           className="text-emerald-700 dark:text-emerald-400"
           title={tooltip}
         >
-          Approved by {shortReviewerName(item.lastDecision.reviewer_name)}
+          Approved
         </span>
       );
     }

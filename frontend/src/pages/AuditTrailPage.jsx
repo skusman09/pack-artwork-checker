@@ -15,8 +15,17 @@ import { canVerifyAudit } from '../lib/permissions';
 import { RolePill } from '../components/StatusPill';
 import { CopyableHash } from '../components/ui/CopyableHash';
 import { EmptyState } from '../components/ui/EmptyState';
+import { SelectMenu } from '../components/ui/SelectMenu';
 import { Skeleton, SkeletonTableRows } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
+
+const ENTITY_TYPE_OPTIONS = [
+  { value: '', label: 'All Entity Types' },
+  { value: 'user', label: 'Users' },
+  { value: 'artwork', label: 'Artworks' },
+  { value: 'artwork_version', label: 'Artwork Versions' },
+  { value: 'check_run', label: 'Compliance Checks' },
+];
 
 export function AuditTrailPage() {
   const { user } = useAuth();
@@ -203,21 +212,16 @@ export function AuditTrailPage() {
       )}
 
       {/* Filters & Ledger */}
-      <div className="surface-card overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="surface-card">
+        <div className="flex flex-col gap-3 rounded-t-xl border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <select
+            <SelectMenu
               value={entityType}
-              onChange={(e) => setEntityType(e.target.value)}
-              aria-label="Filter by entity type"
-              className="rounded-lg border border-line bg-surface-muted/60 px-3 py-1.5 text-xs font-medium text-ink transition-colors focus:border-ink focus:bg-surface focus:outline-none"
-            >
-              <option value="">All Entity Types</option>
-              <option value="user">user</option>
-              <option value="artwork">artwork</option>
-              <option value="artwork_version">artwork_version</option>
-              <option value="check_run">check_run</option>
-            </select>
+              onChange={setEntityType}
+              options={ENTITY_TYPE_OPTIONS}
+              ariaLabel="Filter by entity type"
+              className="w-full sm:w-48"
+            />
 
             <input
               type="text"
@@ -267,7 +271,7 @@ export function AuditTrailPage() {
         ) : (
           <>
             {/* Desktop Table (md+) */}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto rounded-b-xl md:block">
               <table className="min-w-full divide-y divide-line text-xs">
                 <thead className="bg-surface-muted/50 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   <tr>
@@ -366,7 +370,7 @@ export function AuditTrailPage() {
             </div>
 
             {/* Mobile Stacked Cards (< md) */}
-            <div className="divide-y divide-line md:hidden">
+            <div className="divide-y divide-line overflow-hidden rounded-b-xl md:hidden">
               {logs.map((entry) => {
                 const isExpanded = expandedId === entry.id;
                 return (

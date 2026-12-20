@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   Clock,
   Download,
   FileImage,
@@ -169,39 +168,29 @@ export function QueuePage() {
           label="Action Needed by Me"
           value={kpis.myTurn}
           loading={loading}
-          active={activeTab === 'MY_TURN'}
-          highlight={kpis.myTurn > 0}
-          onClick={() => setActiveTab('MY_TURN')}
+          tone={kpis.myTurn > 0 ? 'sky' : 'default'}
         />
         <KpiCard
           label="Total Artworks"
           value={kpis.total}
           loading={loading}
-          active={activeTab === 'ALL'}
-          onClick={() => setActiveTab('ALL')}
         />
         <KpiCard
           label="In Review"
           value={kpis.inReview}
           loading={loading}
-          active={activeTab === 'IN_REVIEW'}
-          onClick={() => setActiveTab('IN_REVIEW')}
         />
         <KpiCard
           label="Print Ready"
           value={kpis.readyToPrint}
           loading={loading}
-          active={activeTab === 'READY_TO_PRINT'}
           tone="emerald"
-          onClick={() => setActiveTab('READY_TO_PRINT')}
         />
         <KpiCard
           label="Rejected"
           value={kpis.rejected}
           loading={loading}
-          active={activeTab === 'CHANGES_REQUESTED'}
           tone="rose"
-          onClick={() => setActiveTab('CHANGES_REQUESTED')}
         />
       </div>
 
@@ -370,20 +359,9 @@ export function QueuePage() {
                       </td>
 
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-xs font-semibold text-ink tabular-nums">
-                            v{row.latest_version_number}
-                          </span>
-                          {row.ready_to_print_version_number && (
-                            <span
-                              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 tabular-nums"
-                              title={`v${row.ready_to_print_version_number} is approved for print`}
-                            >
-                              <CheckCircle2 className="h-3 w-3" />
-                              v{row.ready_to_print_version_number} Final
-                            </span>
-                          )}
-                        </div>
+                        <span className="font-mono text-xs font-semibold text-ink tabular-nums">
+                          v{row.latest_version_number}
+                        </span>
                       </td>
 
                       <td className="px-4 py-3.5 whitespace-nowrap">
@@ -450,12 +428,6 @@ export function QueuePage() {
                         <span className="font-mono text-xs font-semibold text-ink-secondary tabular-nums">
                           v{row.latest_version_number}
                         </span>
-                        {row.ready_to_print_version_number && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300 tabular-nums">
-                            <CheckCircle2 className="h-2.5 w-2.5" />
-                            v{row.ready_to_print_version_number}
-                          </span>
-                        )}
                       </div>
                       <div className="mt-1.5 text-sm font-medium text-ink">
                         {row.product_name}
@@ -516,36 +488,18 @@ export function QueuePage() {
   );
 }
 
-function KpiCard({
-  label,
-  value,
-  loading = false,
-  active = false,
-  highlight = false,
-  tone = 'default',
-  onClick,
-}) {
+function KpiCard({ label, value, loading = false, tone = 'default' }) {
   const valueTone =
     tone === 'emerald'
       ? 'text-emerald-700 dark:text-emerald-400'
       : tone === 'rose'
         ? 'text-rose-700 dark:text-rose-400'
-        : highlight
+        : tone === 'sky'
           ? 'text-sky-700 dark:text-sky-300'
           : 'text-ink';
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-xl border px-4 py-3 text-left transition-colors ${
-        active
-          ? 'border-ink bg-surface shadow-card ring-1 ring-ink/10'
-          : highlight
-            ? 'border-sky-200 bg-sky-50/55 hover:border-sky-300 dark:border-sky-800/70 dark:bg-sky-950/25 dark:hover:border-sky-700'
-            : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/40'
-      }`}
-    >
+    <div className="rounded-xl border border-line bg-surface px-4 py-3 text-left">
       <div className="truncate text-xs font-medium text-ink-secondary">{label}</div>
       {loading ? (
         <Skeleton className="mt-2 h-7 w-12" />
@@ -554,6 +508,6 @@ function KpiCard({
           {value}
         </div>
       )}
-    </button>
+    </div>
   );
 }
