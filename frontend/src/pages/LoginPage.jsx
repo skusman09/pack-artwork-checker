@@ -168,7 +168,7 @@ export function LoginPage() {
             <ThemeToggle showLabel className="shrink-0" />
           </div>
 
-          <div className="surface-card p-5 sm:p-7 xl:p-8">
+          <div className="surface-card w-full min-w-0 p-5 sm:p-7 xl:p-8">
             <div className="mb-4 lg:mb-5">
               <h2 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
                 Sign in to workspace
@@ -178,7 +178,7 @@ export function LoginPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3.5 xl:space-y-4">
+            <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-3.5 xl:space-y-4">
               {error && (
                 <div
                   role="alert"
@@ -242,7 +242,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-1 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 flex box-border min-h-[42px] w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting && !activeDemoEmail ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -274,7 +274,7 @@ export function LoginPage() {
                         disabled={submitting}
                         onClick={() => handleDemoSelect(account)}
                         title={account.email}
-                        className={`group flex min-h-[44px] items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:cursor-not-allowed sm:items-start sm:py-2 xl:py-2.5 ${
+                        className={`group flex box-border min-h-[44px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:cursor-not-allowed sm:items-start sm:py-2 xl:py-2.5 ${
                           isActive
                             ? 'border-ink bg-surface-muted'
                             : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/70 disabled:opacity-50'

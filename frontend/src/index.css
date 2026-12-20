@@ -54,6 +54,14 @@
     outline-offset: 2px;
   }
 
+  button,
+  input,
+  select,
+  textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
   /* Match browser autofill background and text to active Light/Dark tokens */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
