@@ -165,7 +165,8 @@ def test_upload_v1_blocks_self_approval_and_wrong_role(api_client: TestClient) -
         json={"comment": "Jumping queue"},
     )
     assert out_of_order.status_code == 403
-    assert "DESIGN_LEAD" in out_of_order.json()["detail"]
+    assert "Design Lead (Step 1)" in out_of_order.json()["detail"]
+    assert "Brand Manager" in out_of_order.json()["detail"]
 
     # my_turn queue excludes uploader design1 and includes peer design2.
     d1_turn = api_client.get("/api/artworks?my_turn=true", headers=design1).json()
@@ -716,6 +717,8 @@ def test_rbac_endpoint_permission_matrix(api_client: TestClient) -> None:
             version_id = resp.json()["version_id"]
         else:
             assert resp.status_code == 403, f"Expected 403 for {role_name} upload, got {resp.status_code}"
+            assert role_name not in resp.json()["detail"]
+            assert "Allowed roles: Design Lead." in resp.json()["detail"]
 
     # Read queue, artwork detail, products, and single-version CSV: all 5 roles allowed.
     for role_name, headers in headers_by_role.items():
@@ -732,6 +735,11 @@ def test_rbac_endpoint_permission_matrix(api_client: TestClient) -> None:
         resp = api_client.get("/api/artworks/export-csv", headers=headers)
         expected = 403 if role_name == "PRINT_VENDOR" else 200
         assert resp.status_code == expected, f"{role_name} export-csv returned {resp.status_code}"
+        if expected == 403:
+            assert (
+                "Allowed roles: Design Lead, Brand Manager, Regulatory, Quality."
+                in resp.json()["detail"]
+            )
 
     # Recheck trigger: PRINT_VENDOR forbidden; internal roles pass RBAC (404 on unknown version UUID).
     missing_uuid = "00000000-0000-0000-0000-000000000000"

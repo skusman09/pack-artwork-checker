@@ -28,7 +28,11 @@ from app.checker.service import run_version_check
 from app.core.storage import get_storage_adapter
 from app.products.models import Product
 from app.products.schemas import ProductResponse
-from app.workflow.constants import get_required_role
+from app.workflow.constants import (
+    get_required_role,
+    get_role_label,
+    get_workflow_status_label,
+)
 from app.workflow.models import ApprovalDecision
 from app.workflow.schemas import ApprovalDecisionResponse
 
@@ -528,15 +532,21 @@ def get_artwork_detail(
         if version.workflow_status != WorkflowStatus.IN_REVIEW or required_role is None:
             can_approve = False
             can_reject = False
-            block_reason = f"Version is {version.workflow_status.value}"
+            block_reason = f"This version is {get_workflow_status_label(version.workflow_status)}."
         elif current_user.role != required_role:
             can_approve = False
             can_reject = False
-            block_reason = f"Waiting on {required_role.value}, not {current_user.role.value}"
+            block_reason = (
+                f"Waiting on {get_role_label(required_role)} for Step {version.current_step_index}. "
+                f"Your current role ({get_role_label(current_user.role)}) has read-only access for this step."
+            )
         elif version.uploaded_by == current_user.id:
             can_approve = False
             can_reject = True
-            block_reason = "You uploaded this version and cannot approve it"
+            block_reason = (
+                f"You uploaded this version and cannot approve it yourself. "
+                f"Another {get_role_label(required_role)} must approve this step, or you may reject it with comments."
+            )
         else:
             can_approve = True
             can_reject = True

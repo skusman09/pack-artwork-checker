@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User, UserRole
 from app.core.database import get_db
 from app.core.security import decode_access_token
+from app.workflow.constants import format_role_list, get_role_label
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -71,10 +72,13 @@ def require_roles(*roles: UserRole) -> Callable[[User], User]:
 
     def _dependency(current_user: User = Depends(get_current_user)) -> User:
         if current_user.role not in allowed:
-            allowed_names = ", ".join(sorted(role.value for role in allowed))
+            allowed_names = format_role_list(allowed)
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Role {current_user.role.value} is not permitted. Required: {allowed_names}.",
+                detail=(
+                    f"Your role ({get_role_label(current_user.role)}) does not have permission "
+                    f"to perform this action. Allowed roles: {allowed_names}."
+                ),
             )
         return current_user
 

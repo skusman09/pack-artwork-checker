@@ -20,16 +20,16 @@ export function AccessDeniedState({
         </div>
 
         <div className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-300">
-          HTTP 403 · ACCESS RESTRICTED
+          403 · ACCESS RESTRICTED
         </div>
 
         <h1 className="mt-3 text-lg font-semibold tracking-tight text-ink">
-          Permission required to view {resourceLabel}
+          You don&apos;t have access to {resourceLabel}
         </h1>
 
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
           {message ||
-            'Your current reviewer role does not have access to this workspace route. Backend authorization enforces the same restriction.'}
+            "Your current role doesn't have permission to view this page. Switch to an authorized account or contact your workspace administrator if you need access."}
         </p>
 
         <div className="mt-5 space-y-2.5 rounded-lg border border-line bg-surface-muted/70 p-4 text-left text-xs">

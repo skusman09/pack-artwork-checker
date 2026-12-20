@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.artworks.models import Artwork, ArtworkVersion, WorkflowStatus
 from app.audit.service import append_audit_event
 from app.auth.models import User
-from app.workflow.constants import APPROVAL_SEQUENCE, get_required_role
+from app.workflow.constants import APPROVAL_SEQUENCE, get_required_role, get_role_label
 from app.workflow.models import ApprovalDecision, ApprovalDecisionType
 from app.workflow.schemas import ApprovalDecisionResponse, WorkflowActionResponse
 
@@ -53,10 +53,13 @@ def _ensure_in_review(version: ArtworkVersion) -> int:
 def _ensure_matching_role(step_index: int, actor: User) -> None:
     required_role = get_required_role(step_index)
     if required_role is None or actor.role != required_role:
-        expected = required_role.value if required_role is not None else "NONE"
+        expected = get_role_label(required_role)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Waiting on {expected}, not {actor.role.value}",
+            detail=(
+                f"This version is awaiting approval from {expected} (Step {step_index}), "
+                f"not {get_role_label(actor.role)}."
+            ),
         )
 
 
@@ -75,7 +78,10 @@ def approve_version(
     if actor.id == version.uploaded_by:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Uploader cannot approve their own artwork version",
+            detail=(
+                "The uploader cannot approve their own artwork version. "
+                "Another reviewer with this role must approve this step."
+            ),
         )
 
     now = datetime.now(timezone.utc)
