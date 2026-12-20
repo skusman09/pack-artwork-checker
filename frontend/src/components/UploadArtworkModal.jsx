@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ImagePlus, Loader2, Upload, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { api } from '../lib/api';
+import { useToast } from './ui/ToastProvider';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
@@ -13,6 +22,7 @@ export function UploadArtworkModal({
   existingArtwork = null, // { artwork_code, product_code, title, next_version_number }
 }) {
   const navigate = useNavigate();
+  const toast = useToast();
   const fileInputRef = useRef(null);
   const isNewVersion = Boolean(existingArtwork);
 
@@ -23,21 +33,27 @@ export function UploadArtworkModal({
   const [title, setTitle] = useState('');
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [imageDims, setImageDims] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const existingArtworkCode = existingArtwork?.artwork_code || '';
+  const existingProductCode = existingArtwork?.product_code || '';
+  const existingTitle = existingArtwork?.title || '';
 
   useEffect(() => {
     if (!isOpen) return;
     setError('');
     setFile(null);
     setPreviewUrl('');
+    setImageDims(null);
     setSubmitting(false);
 
     if (isNewVersion) {
-      setProductCode(existingArtwork.product_code || '');
-      setArtworkCode(existingArtwork.artwork_code || '');
-      setTitle(existingArtwork.title || '');
+      setProductCode(existingProductCode);
+      setArtworkCode(existingArtworkCode);
+      setTitle(existingTitle);
       return;
     }
 
@@ -56,15 +72,41 @@ export function UploadArtworkModal({
         setError(err?.message || 'Failed to load product catalog.');
       })
       .finally(() => setLoadingProducts(false));
-  }, [isOpen, isNewVersion, existingArtwork]);
+  }, [isOpen, isNewVersion, existingArtworkCode, existingProductCode, existingTitle]);
 
+  // Revoke object URL on change/unmount.
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
 
+  // Escape-to-close + lock background scroll while modal is open.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !submitting) onClose();
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, submitting, onClose]);
+
   if (!isOpen) return null;
+
+  function clearFile() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setFile(null);
+    setPreviewUrl('');
+    setImageDims(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
 
   function selectFile(candidate) {
     setError('');
@@ -79,7 +121,15 @@ export function UploadArtworkModal({
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(candidate);
-    setPreviewUrl(URL.createObjectURL(candidate));
+    setImageDims(null);
+    const nextUrl = URL.createObjectURL(candidate);
+    setPreviewUrl(nextUrl);
+
+    const probe = new Image();
+    probe.onload = () => {
+      setImageDims({ width: probe.naturalWidth, height: probe.naturalHeight });
+    };
+    probe.src = nextUrl;
   }
 
   function handleDrop(e) {
@@ -112,13 +162,20 @@ export function UploadArtworkModal({
     setSubmitting(true);
     try {
       const result = await api.uploadArtwork(formData);
+      toast.success(
+        isNewVersion
+          ? `Uploaded ${result?.artwork_code} v${result?.version_number} and completed check.`
+          : `Uploaded ${result?.artwork_code} v1 and queued for Step 1 review.`,
+      );
       if (onUploaded) onUploaded(result);
       onClose();
       if (result?.artwork_code) {
         navigate(`/artworks/${encodeURIComponent(result.artwork_code)}`);
       }
     } catch (err) {
-      setError(err?.message || 'Upload failed. Please check the file and try again.');
+      const message = err?.message || 'Upload failed. Please check the file and try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -126,58 +183,62 @@ export function UploadArtworkModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="upload-modal-title"
+      onClick={() => !submitting && onClose()}
     >
-      <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
+      <div
+        className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-popover sm:rounded-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-surface px-5 py-4 sm:px-6">
           <div>
-            <h2 id="upload-modal-title" className="text-base font-bold text-slate-900">
+            <h2 id="upload-modal-title" className="text-base font-semibold text-ink">
               {isNewVersion
-                ? `Upload Version v${existingArtwork.next_version_number}`
+                ? `Upload Revision v${existingArtwork.next_version_number}`
                 : 'Upload New Artwork'}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-ink-secondary">
               {isNewVersion
-                ? `Uploading Version v${existingArtwork.next_version_number} — approvals will restart at Step 1 (Design Lead)`
-                : 'Attach a dual-panel pack artwork (PNG/JPG, ≤10 MB) to run automated OCR & AI compliance checks.'}
+                ? `Approvals will restart cleanly at Step 1 (Design Lead).`
+                : 'Attach a dual-panel pack artwork (PNG/JPG, ≤10 MB) to run automated compliance checks.'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:opacity-50"
             aria-label="Close modal"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5 sm:px-6">
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <span>{error}</span>
             </div>
           )}
 
           {isNewVersion ? (
-            <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-surface-muted/55 p-3 text-xs">
               <div>
-                <div className="font-medium text-slate-500">Artwork Code</div>
-                <div className="mt-0.5 font-mono font-semibold text-slate-900">
+                <div className="font-medium text-ink-muted">Artwork Code</div>
+                <div className="mt-0.5 font-mono font-semibold text-ink">
                   {existingArtwork.artwork_code}
                 </div>
               </div>
               <div>
-                <div className="font-medium text-slate-500">Product SKU</div>
-                <div className="mt-0.5 font-mono font-semibold text-slate-900">
+                <div className="font-medium text-ink-muted">Product SKU (locked)</div>
+                <div className="mt-0.5 font-mono font-semibold text-ink">
                   {existingArtwork.product_code}
                 </div>
               </div>
@@ -185,15 +246,19 @@ export function UploadArtworkModal({
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Product SKU <span className="text-rose-500">*</span>
+                <label
+                  htmlFor="upload-product-sku"
+                  className="block text-xs font-semibold text-ink-secondary"
+                >
+                  Product SKU <span className="text-rose-600 dark:text-rose-400">*</span>
                 </label>
                 <select
+                  id="upload-product-sku"
                   value={productCode}
                   onChange={(e) => setProductCode(e.target.value)}
                   disabled={loadingProducts || submitting}
                   required
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
                 >
                   {loadingProducts ? (
                     <option value="">Loading products…</option>
@@ -208,39 +273,61 @@ export function UploadArtworkModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Artwork Code <span className="font-normal text-slate-400">(optional)</span>
+                <label
+                  htmlFor="upload-artwork-code"
+                  className="block text-xs font-semibold text-ink-secondary"
+                >
+                  Artwork Code <span className="font-normal text-ink-muted">(optional)</span>
                 </label>
                 <input
+                  id="upload-artwork-code"
                   type="text"
                   value={artworkCode}
                   onChange={(e) => setArtworkCode(e.target.value)}
                   disabled={submitting}
                   placeholder="e.g. A13"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Title <span className="font-normal text-slate-400">(optional)</span>
+                <label
+                  htmlFor="upload-title"
+                  className="block text-xs font-semibold text-ink-secondary"
+                >
+                  Title <span className="font-normal text-ink-muted">(optional)</span>
                 </label>
                 <input
+                  id="upload-title"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   disabled={submitting}
-                  placeholder="e.g. Front & Back Launch Pack"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  placeholder="e.g. Launch Pack Artwork"
+                  className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Artwork Image (PNG / JPG, ≤10 MB) <span className="text-rose-500">*</span>
-            </label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-semibold text-ink-secondary">
+                Artwork Image (PNG / JPG, ≤10 MB){' '}
+                <span className="text-rose-600 dark:text-rose-400">*</span>
+              </span>
+              {file && !submitting && (
+                <button
+                  type="button"
+                  onClick={clearFile}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted transition-colors hover:text-rose-600 dark:hover:text-rose-400"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Remove
+                </button>
+              )}
+            </div>
+
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -249,12 +336,21 @@ export function UploadArtworkModal({
               onDragLeave={() => setDragActive(false)}
               onDrop={handleDrop}
               onClick={() => !submitting && fileInputRef.current?.click()}
-              className={`cursor-pointer rounded-lg border-2 border-dashed p-4 text-center transition-colors ${
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !submitting) {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Choose artwork PNG or JPG image"
+              className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition-colors ${
                 dragActive
-                  ? 'border-slate-900 bg-slate-100'
+                  ? 'border-ink bg-surface-muted'
                   : file
-                    ? 'border-emerald-300 bg-emerald-50/40'
-                    : 'border-slate-300 bg-slate-50 hover:border-slate-400'
+                    ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-800 dark:bg-emerald-950/20'
+                    : 'border-line-strong bg-surface-muted/45 hover:border-ink-muted'
               }`}
             >
               <input
@@ -267,52 +363,64 @@ export function UploadArtworkModal({
               />
 
               {previewUrl ? (
-                <div className="space-y-2">
-                  <img
-                    src={previewUrl}
-                    alt="Artwork preview"
-                    className="mx-auto max-h-44 rounded-md border border-slate-200 bg-white object-contain"
-                  />
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-emerald-700">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span className="truncate max-w-xs">{file.name}</span>
-                    <span className="text-slate-400">
-                      ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                <div className="space-y-2.5">
+                  <div className="mx-auto inline-block overflow-hidden rounded-lg border border-line bg-white p-1">
+                    <img
+                      src={previewUrl}
+                      alt="Artwork upload preview"
+                      className="max-h-44 w-auto rounded object-contain"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
+                    <span className="inline-flex items-center gap-1 font-medium text-emerald-800 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="max-w-[220px] truncate">{file.name}</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                      {(file.size / 1024 / 1024).toFixed(2)} MB
+                      {imageDims ? ` · ${imageDims.width}×${imageDims.height}px` : ''}
                     </span>
                   </div>
                 </div>
               ) : (
-                <div className="py-4">
-                  <ImagePlus className="mx-auto h-8 w-8 text-slate-400" />
-                  <p className="mt-2 text-sm font-medium text-slate-700">
+                <div className="py-5">
+                  <ImagePlus className="mx-auto h-8 w-8 text-ink-muted" />
+                  <p className="mt-2 text-sm font-medium text-ink">
                     Drag &amp; drop artwork here, or click to browse
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">PNG or JPG up to 10 MB</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    PNG or JPG up to 10 MB · Press Esc to cancel
+                  </p>
                 </div>
               )}
             </div>
           </div>
 
           {submitting && (
-            <div className="flex items-center gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-800">
-              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-              <span>Uploading artwork &amp; running OCR + AI compliance checks...</span>
+            <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-3 text-xs text-sky-900 dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-200">
+              <div className="flex items-center gap-2 font-medium">
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                <span>Uploading artwork &amp; running automated OCR + rule checks…</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900/60">
+                <div className="h-full w-2/3 animate-pulse rounded-full bg-sky-600 dark:bg-sky-400" />
+              </div>
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || !file}
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -321,7 +429,7 @@ export function UploadArtworkModal({
               )}
               {isNewVersion
                 ? `Upload v${existingArtwork.next_version_number}`
-                : 'Upload & Check'}
+                : 'Upload & Run Check'}
             </button>
           </div>
         </form>

@@ -7,40 +7,63 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
   Download,
-  ExternalLink,
   History,
   Info,
-  Loader2,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Upload,
   XCircle,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { api, resolveAssetUrl } from '../lib/api';
 import {
-  WORKFLOW_STEPS,
   formatCurrency,
   formatDuration,
   formatTimestamp,
-  getRoleLabel,
-  truncateHash,
 } from '../lib/format';
-import { CheckStatusPill, RolePill, WorkflowStatusPill } from '../components/StatusPill';
+import {
+  canExportVersionCsv,
+  canRecheckArtwork,
+  canUploadArtwork,
+  getRoleLabel,
+} from '../lib/permissions';
+import { ApprovalStepper } from '../components/ApprovalStepper';
+import { ArtworkImageViewer } from '../components/ArtworkImageViewer';
+import {
+  CheckStatusPill,
+  RolePill,
+  SeverityPill,
+} from '../components/StatusPill';
 import { UploadArtworkModal } from '../components/UploadArtworkModal';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Skeleton, SkeletonText } from '../components/ui/Skeleton';
+import { useToast } from '../components/ui/ToastProvider';
+
+const SEVERITY_FILTERS = [
+  { id: 'ALL', label: 'All' },
+  { id: 'ERROR', label: 'Errors' },
+  { id: 'WARNING', label: 'Warnings' },
+];
 
 export function ArtworkDetailPage() {
   const { code } = useParams();
+  const { user } = useAuth();
+  const toast = useToast();
+
+  const allowUpload = canUploadArtwork(user?.role);
+  const allowRecheck = canRecheckArtwork(user?.role);
+  const allowVersionCsv = canExportVersionCsv(user?.role);
+
   const [artwork, setArtwork] = useState(null);
   const [selectedVersionId, setSelectedVersionId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [actionSuccess, setActionSuccess] = useState('');
 
-  // Viewer zoom state
-  const [zoomMode, setZoomMode] = useState('FULL'); // FULL | FRONT | BACK
+  // Findings severity filter
+  const [severityFilter, setSeverityFilter] = useState('ALL');
 
   // Action form state
   const [approveNote, setApproveNote] = useState('');
@@ -66,9 +89,11 @@ export function ArtworkDetailPage() {
             selectedVersionId &&
             versions.some((v) => v.id === selectedVersionId)
           ) {
-            // Keep current selection
+            // Preserve active version selection
           } else {
-            const latest = [...versions].sort((a, b) => b.version_number - a.version_number)[0];
+            const latest = [...versions].sort(
+              (a, b) => b.version_number - a.version_number,
+            )[0];
             setSelectedVersionId(latest.id);
           }
         }
@@ -83,6 +108,9 @@ export function ArtworkDetailPage() {
 
   useEffect(() => {
     setSelectedVersionId(null);
+    setSeverityFilter('ALL');
+    setShowRejectBox(false);
+    setActionError('');
     loadDetail(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
@@ -91,6 +119,8 @@ export function ArtworkDetailPage() {
     if (!artwork?.versions) return [];
     return [...artwork.versions].sort((a, b) => b.version_number - a.version_number);
   }, [artwork]);
+
+  const latestVersion = sortedVersions[0] || null;
 
   const selectedVersion = useMemo(() => {
     if (!sortedVersions.length) return null;
@@ -105,46 +135,76 @@ export function ArtworkDetailPage() {
     )[0];
   }, [selectedVersion]);
 
+  const findings = useMemo(() => latestCheckRun?.findings || [], [latestCheckRun]);
+
+  const severityCounts = useMemo(() => {
+    let errors = 0;
+    let warnings = 0;
+    for (const f of findings) {
+      if (f.severity === 'ERROR') errors += 1;
+      else if (f.severity === 'WARNING') warnings += 1;
+    }
+    return { all: findings.length, errors, warnings };
+  }, [findings]);
+
+  const filteredFindings = useMemo(() => {
+    if (severityFilter === 'ALL') return findings;
+    return findings.filter((f) => f.severity === severityFilter);
+  }, [findings, severityFilter]);
+
   const latestRejection = useMemo(() => {
     const decisions = selectedVersion?.approval_decisions || [];
     return [...decisions].reverse().find((d) => d.decision === 'REJECTED') || null;
   }, [selectedVersion]);
 
-  const nextVersionNumber = useMemo(() => {
-    if (!sortedVersions.length) return 1;
-    return sortedVersions[0].version_number + 1;
-  }, [sortedVersions]);
+  const nextVersionNumber = latestVersion ? latestVersion.version_number + 1 : 1;
+
+  // Strictly gate Upload Revision to DESIGN_LEAD when the latest version is rejected.
+  const canUploadRevision =
+    allowUpload && latestVersion?.workflow_status === 'CHANGES_REQUESTED';
 
   async function handleApprove() {
     if (!selectedVersion) return;
     setActing(true);
     setActionError('');
-    setActionSuccess('');
     try {
       await api.approveVersion(selectedVersion.id, approveNote.trim() || null);
       setApproveNote('');
-      setActionSuccess(`Step ${selectedVersion.current_step_index} approved.`);
+      const stepNum = selectedVersion.current_step_index;
+      toast.success(
+        stepNum === 5
+          ? `${artwork.artwork_code} v${selectedVersion.version_number} marked Ready to Print.`
+          : `Step ${stepNum} approved.`,
+      );
       await loadDetail(true);
     } catch (err) {
-      setActionError(err?.message || 'Failed to approve this version.');
+      const message = err?.message || 'Failed to approve this version.';
+      setActionError(message);
+      toast.error(message);
     } finally {
       setActing(false);
     }
   }
 
   async function handleReject() {
-    if (!selectedVersion || !rejectComment.trim()) return;
+    if (!selectedVersion) return;
+    const trimmed = rejectComment.trim();
+    if (!trimmed) {
+      setActionError('A rejection comment explaining the required changes is mandatory.');
+      return;
+    }
     setActing(true);
     setActionError('');
-    setActionSuccess('');
     try {
-      await api.rejectVersion(selectedVersion.id, rejectComment.trim());
+      await api.rejectVersion(selectedVersion.id, trimmed);
       setRejectComment('');
       setShowRejectBox(false);
-      setActionSuccess('Version rejected and returned to Design.');
+      toast.warning(`v${selectedVersion.version_number} rejected and returned to Design.`);
       await loadDetail(true);
     } catch (err) {
-      setActionError(err?.message || 'Failed to reject this version.');
+      const message = err?.message || 'Failed to reject this version.';
+      setActionError(message);
+      toast.error(message);
     } finally {
       setActing(false);
     }
@@ -154,13 +214,14 @@ export function ArtworkDetailPage() {
     if (!selectedVersion) return;
     setRechecking(true);
     setActionError('');
-    setActionSuccess('');
     try {
       await api.recheckVersion(selectedVersion.id);
-      setActionSuccess('Automated compliance check completed.');
+      toast.success('Automated compliance check completed.');
       await loadDetail(true);
     } catch (err) {
-      setActionError(err?.message || 'Failed to re-run compliance check.');
+      const message = err?.message || 'Failed to re-run compliance check.';
+      setActionError(message);
+      toast.error(message);
     } finally {
       setRechecking(false);
     }
@@ -171,13 +232,18 @@ export function ArtworkDetailPage() {
     setExportingCsv(true);
     setActionError('');
     try {
-      await api.exportVersionCsv(
+      const filename = await api.exportVersionCsv(
         selectedVersion.id,
         artwork.artwork_code,
         selectedVersion.version_number,
       );
+      toast.success(
+        `Downloaded ${filename || `${artwork.artwork_code}_v${selectedVersion.version_number}_report.csv`}.`,
+      );
     } catch (err) {
-      setActionError(err?.message || 'Failed to export version report CSV.');
+      const message = err?.message || 'Failed to export version report CSV.';
+      setActionError(message);
+      toast.error(message);
     } finally {
       setExportingCsv(false);
     }
@@ -185,26 +251,57 @@ export function ArtworkDetailPage() {
 
   if (loading && !artwork) {
     return (
-      <div className="flex items-center justify-center py-24 text-sm text-slate-500 gap-2">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        Loading artwork inspector…
+      <div className="space-y-5">
+        <div className="space-y-2 border-b border-line pb-4">
+          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-7 w-72" />
+          <div className="flex gap-2">
+            <Skeleton className="h-6 w-28 rounded-full" />
+            <Skeleton className="h-6 w-24 rounded-full" />
+          </div>
+        </div>
+        <div className="surface-card p-4">
+          <Skeleton className="mb-3 h-4 w-44" />
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-16 rounded-lg" />
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-6">
+            <Skeleton className="h-[460px] rounded-xl" />
+          </div>
+          <div className="space-y-4 lg:col-span-6">
+            <div className="surface-card p-5">
+              <SkeletonText lines={4} />
+            </div>
+            <div className="surface-card p-5">
+              <SkeletonText lines={5} />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error && !artwork) {
     return (
-      <div className="space-y-4">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Queue
-        </Link>
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-          {error}
-        </div>
+      <div className="surface-card">
+        <EmptyState
+          icon={AlertCircle}
+          title="Unable to load artwork"
+          description={error}
+          action={
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Review Queue
+            </Link>
+          }
+        />
       </div>
     );
   }
@@ -212,58 +309,66 @@ export function ArtworkDetailPage() {
   if (!artwork || !selectedVersion) return null;
 
   const imageUrl = resolveAssetUrl(selectedVersion.file_url);
-  const findings = latestCheckRun?.findings || [];
   const decisions = [...(selectedVersion.approval_decisions || [])].sort(
     (a, b) => new Date(a.decided_at).getTime() - new Date(b.decided_at).getTime(),
   );
+  const isSelfApprovalBlocked =
+    selectedVersion.workflow_status === 'IN_REVIEW' &&
+    !selectedVersion.can_current_user_approve &&
+    selectedVersion.can_current_user_reject;
 
   return (
     <div className="space-y-5">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-2">
+      <div className="flex flex-col gap-4 border-b border-line pb-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="space-y-2.5">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Review Queue
           </Link>
+
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-sm font-bold text-white">
+            <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-sm font-bold text-accent-fg">
               {artwork.artwork_code}
             </span>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl font-semibold tracking-tight text-ink">
               {artwork.product?.product_name || artwork.title}
             </h1>
             {artwork.product && (
-              <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-700">
+              <span className="inline-flex items-center rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-medium text-ink-secondary tabular-nums">
                 {artwork.product.net_quantity} · MRP {formatCurrency(artwork.product.mrp_inr)}
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+
+          {/* Version selector chips */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label="Artwork versions">
             {sortedVersions.map((v) => {
               const active = v.id === selectedVersion.id;
               return (
                 <button
                   key={v.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => {
                     setSelectedVersionId(v.id);
                     setShowRejectBox(false);
+                    setSeverityFilter('ALL');
                     setActionError('');
-                    setActionSuccess('');
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-accent bg-accent text-accent-fg'
+                      : 'border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink'
                   }`}
                 >
-                  <span className="font-mono">v{v.version_number}</span>
-                  <span className={active ? 'text-slate-300' : 'text-slate-400'}>·</span>
-                  <span className="uppercase text-[10px] tracking-wide">
+                  <span className="font-mono tabular-nums">v{v.version_number}</span>
+                  <span className="opacity-50">·</span>
+                  <span className="text-[10px] uppercase tracking-wide">
                     {v.workflow_status.replace(/_/g, ' ')}
                   </span>
                 </button>
@@ -272,233 +377,151 @@ export function ArtworkDetailPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setUploadOpen(true)}
-          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
-        >
-          <Upload className="h-4 w-4" />
-          Upload v{nextVersionNumber}
-        </button>
+        {canUploadRevision && (
+          <button
+            type="button"
+            onClick={() => setUploadOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover"
+          >
+            <Upload className="h-4 w-4" />
+            Upload Revision (v{nextVersionNumber})
+          </button>
+        )}
       </div>
 
-      {/* 5-Step Approval Pipeline Stepper */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            5-Step Human Approval Pipeline — v{selectedVersion.version_number}
-          </h2>
-          <WorkflowStatusPill status={selectedVersion.workflow_status} />
-        </div>
+      {/* 5-Step Approval Pipeline */}
+      <ApprovalStepper
+        versionNumber={selectedVersion.version_number}
+        workflowStatus={selectedVersion.workflow_status}
+        currentStepIndex={selectedVersion.current_step_index}
+        waitingSeconds={selectedVersion.waiting_seconds}
+        decisions={selectedVersion.approval_decisions || []}
+      />
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
-          {WORKFLOW_STEPS.map((step) => {
-            const stepDecisions = decisions.filter((d) => d.step_order === step.index);
-            const lastDecision = stepDecisions[stepDecisions.length - 1] || null;
-            const isApproved = lastDecision?.decision === 'APPROVED';
-            const isRejected = lastDecision?.decision === 'REJECTED';
-            const isCurrent =
-              selectedVersion.workflow_status === 'IN_REVIEW' &&
-              selectedVersion.current_step_index === step.index;
-
-            let cardClass = 'border-slate-200 bg-slate-50/70 text-slate-500';
-            if (isApproved) cardClass = 'border-emerald-200 bg-emerald-50/70 text-emerald-900';
-            else if (isRejected) cardClass = 'border-rose-200 bg-rose-50/70 text-rose-900';
-            else if (isCurrent) cardClass = 'border-sky-300 bg-sky-50 text-sky-900 ring-1 ring-sky-200';
-
-            return (
-              <div
-                key={step.index}
-                className={`rounded-lg border p-3 transition-colors ${cardClass}`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-bold">
-                    {step.index}. {step.label}
-                  </span>
-                  {isApproved && <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />}
-                  {isRejected && <XCircle className="h-4 w-4 text-rose-600 shrink-0" />}
-                  {isCurrent && <Clock className="h-4 w-4 text-sky-600 shrink-0" />}
-                </div>
-
-                <div className="mt-1.5 text-[11px] leading-snug">
-                  {lastDecision ? (
-                    <>
-                      <div className="font-medium truncate">{lastDecision.reviewer_name}</div>
-                      <div className="opacity-75 tabular-nums">
-                        {formatDuration(lastDecision.duration_seconds)}
-                      </div>
-                    </>
-                  ) : isCurrent ? (
-                    <div className="font-medium text-sky-700 tabular-nums">
-                      Waiting · {formatDuration(selectedVersion.waiting_seconds)}
-                    </div>
-                  ) : (
-                    <div className="text-slate-400">Pending</div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Feedback Alerts */}
       {actionError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <span>{actionError}</span>
         </div>
       )}
-      {actionSuccess && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>{actionSuccess}</span>
-        </div>
-      )}
 
-      {/* Split-View Grid */}
+      {/* Split-View Compliance Inspector */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left Column: Interactive Artwork Viewer */}
-        <div className="lg:col-span-6 space-y-3">
-          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
-              <div className="flex items-center gap-1">
-                {['FULL', 'FRONT', 'BACK'].map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setZoomMode(mode)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
-                      zoomMode === mode
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {mode === 'FULL'
-                      ? 'Full Pack'
-                      : mode === 'FRONT'
-                        ? 'Front Panel'
-                        : 'Back Panel'}
-                  </button>
-                ))}
-              </div>
-              <a
-                href={imageUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-              >
-                Open Full Size
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </div>
-
-            <div className="bg-slate-100 p-4 flex items-center justify-center min-h-[380px]">
-              <div className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
-                {zoomMode === 'FULL' ? (
-                  <img
-                    src={imageUrl}
-                    alt={`${artwork.artwork_code} v${selectedVersion.version_number}`}
-                    className="block w-full h-auto object-contain"
-                  />
-                ) : (
-                  <div className="relative w-full overflow-hidden aspect-[4/5] bg-white">
-                    <img
-                      src={imageUrl}
-                      alt={`${artwork.artwork_code} ${zoomMode} panel`}
-                      className="absolute top-0 h-full w-[200%] max-w-none object-contain"
-                      style={{
-                        left: zoomMode === 'FRONT' ? '0%' : '-100%',
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] text-slate-600">
-              <span>
-                Uploaded by <strong className="text-slate-800">{selectedVersion.uploaded_by_name}</strong>
-              </span>
-              <span className="tabular-nums">{formatTimestamp(selectedVersion.created_at)}</span>
-              <span className="font-mono text-slate-500" title={selectedVersion.file_sha256}>
-                SHA-256: {truncateHash(selectedVersion.file_sha256, 8, 6)}
-              </span>
-            </div>
-          </div>
+        {/* Left: Sticky Interactive Artwork Viewer */}
+        <div className="lg:col-span-6 lg:sticky lg:top-[76px] lg:self-start">
+          <ArtworkImageViewer
+            imageUrl={imageUrl}
+            artworkCode={artwork.artwork_code}
+            versionNumber={selectedVersion.version_number}
+            uploadedByName={selectedVersion.uploaded_by_name}
+            createdAt={selectedVersion.created_at}
+            fileSha256={selectedVersion.file_sha256}
+          />
         </div>
 
-        {/* Right Column: Action Card + Compliance Check + History */}
-        <div className="lg:col-span-6 space-y-4">
-          {/* Human-in-the-Loop Action Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">Reviewer Decision</h2>
-              <span className="text-[11px] text-slate-500 flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
+        {/* Right: Decision + Findings + History */}
+        <div className="space-y-4 lg:col-span-6">
+          {/* Reviewer Decision Card */}
+          <section className="surface-card space-y-3 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h2 className="text-sm font-semibold text-ink">Reviewer Decision</h2>
+              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                <ShieldCheck className="h-3.5 w-3.5" />
                 Human sign-off required
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              Automated checks assist reviewers and never mark an artwork Ready to Print without
-              all 5 human approvals.
+            <p className="text-xs leading-relaxed text-ink-secondary">
+              Automated checks assist reviewers and never mark an artwork Ready to Print
+              without all 5 sequential human approvals.
             </p>
 
             {selectedVersion.workflow_status === 'READY_TO_PRINT' && (
-              <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-semibold text-emerald-800">
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+              <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-semibold text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-emerald-200">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>Ready to Print — All 5 Approvals Complete</span>
               </div>
             )}
 
             {selectedVersion.workflow_status === 'CHANGES_REQUESTED' && (
-              <div className="space-y-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3">
-                <div className="flex items-center gap-2 text-sm font-semibold text-rose-800">
-                  <XCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <div className="space-y-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 dark:border-rose-800/70 dark:bg-rose-950/40">
+                <div className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-200">
+                  <XCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   <span>Changes Requested</span>
                 </div>
                 {latestRejection && (
-                  <p className="text-xs text-rose-900 leading-relaxed">
-                    <strong>{latestRejection.reviewer_name}</strong> ({getRoleLabel(latestRejection.role)}):{' '}
-                    “{latestRejection.comment}”
+                  <p className="text-xs leading-relaxed text-rose-900/90 dark:text-rose-200/90">
+                    <strong>{latestRejection.reviewer_name}</strong> (
+                    {getRoleLabel(latestRejection.role)}): “{latestRejection.comment}”
                   </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setUploadOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload Revised Version (v{nextVersionNumber})
-                </button>
+                {canUploadRevision ? (
+                  <button
+                    type="button"
+                    onClick={() => setUploadOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload Revised Version (v{nextVersionNumber})
+                  </button>
+                ) : (
+                  <p className="text-[11px] text-rose-800/80 dark:text-rose-300/80">
+                    Waiting on Design Lead to upload a revised version.
+                  </p>
+                )}
               </div>
             )}
+
+            {selectedVersion.workflow_status === 'IN_REVIEW' &&
+              isSelfApprovalBlocked && (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      {selectedVersion.block_reason ||
+                        'Self-approval blocked: another reviewer with this role must approve.'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRejectBox((prev) => !prev)}
+                    disabled={acting}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-surface px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Reject &amp; Return to Design
+                  </button>
+                </div>
+              )}
 
             {selectedVersion.workflow_status === 'IN_REVIEW' &&
               selectedVersion.can_current_user_approve && (
                 <div className="space-y-3 pt-1">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    <label
+                      htmlFor="approve-note"
+                      className="block text-[11px] font-semibold uppercase tracking-wide text-ink-secondary"
+                    >
                       Approval Note (optional)
                     </label>
                     <input
+                      id="approve-note"
                       type="text"
                       value={approveNote}
                       onChange={(e) => setApproveNote(e.target.value)}
-                      placeholder="Optional comment for the audit log…"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      placeholder="Optional note recorded in the audit ledger…"
+                      className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <button
                       type="button"
                       onClick={handleApprove}
                       disabled={acting}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-card transition-colors hover:bg-emerald-800 disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       Approve Step {selectedVersion.current_step_index} (
@@ -508,51 +531,56 @@ export function ArtworkDetailPage() {
                       type="button"
                       onClick={() => setShowRejectBox((prev) => !prev)}
                       disabled={acting}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-surface px-4 py-2 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
                     >
                       <XCircle className="h-4 w-4" />
-                      Reject &amp; Return to Design
+                      Reject
                     </button>
                   </div>
-
-                  {showRejectBox && (
-                    <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50/70 p-3">
-                      <label className="block text-xs font-semibold text-rose-900">
-                        Rejection Reason (required)
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={rejectComment}
-                        onChange={(e) => setRejectComment(e.target.value)}
-                        placeholder="Describe exactly what needs to be fixed…"
-                        className="block w-full rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-rose-500 focus:outline-none"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowRejectBox(false)}
-                          className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-white"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleReject}
-                          disabled={acting || !rejectComment.trim()}
-                          className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Confirm Rejection
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
 
+            {showRejectBox && selectedVersion.can_current_user_reject && (
+              <div className="space-y-2.5 rounded-lg border border-rose-200 bg-rose-50/65 p-3.5 dark:border-rose-800/70 dark:bg-rose-950/35">
+                <label
+                  htmlFor="reject-comment"
+                  className="block text-xs font-semibold text-rose-900 dark:text-rose-200"
+                >
+                  Rejection Reason <span className="text-rose-600 dark:text-rose-400">*</span>
+                </label>
+                <textarea
+                  id="reject-comment"
+                  rows={3}
+                  value={rejectComment}
+                  onChange={(e) => setRejectComment(e.target.value)}
+                  placeholder="Describe exactly what needs to be corrected before re-upload…"
+                  className="block w-full rounded-lg border border-rose-200 bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-rose-500 focus:outline-none dark:border-rose-800"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRejectBox(false)}
+                    className="rounded-lg px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleReject}
+                    disabled={acting || !rejectComment.trim()}
+                    className="rounded-lg bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-rose-600 dark:hover:bg-rose-500"
+                  >
+                    Confirm Rejection
+                  </button>
+                </div>
+              </div>
+            )}
+
             {selectedVersion.workflow_status === 'IN_REVIEW' &&
-              !selectedVersion.can_current_user_approve && (
-                <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              !selectedVersion.can_current_user_approve &&
+              !selectedVersion.can_current_user_reject && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <span>
                     {selectedVersion.block_reason ||
                       `Waiting on ${getRoleLabel(selectedVersion.waiting_on_role)}`}
@@ -561,104 +589,162 @@ export function ArtworkDetailPage() {
               )}
 
             {selectedVersion.workflow_status === 'SUPERSEDED' && (
-              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-                <Info className="h-4 w-4 shrink-0 text-slate-400" />
-                <span>This version was superseded by a newer version.</span>
+              <div className="flex items-center gap-2 rounded-lg border border-line bg-surface-muted/60 px-3.5 py-2.5 text-xs text-ink-secondary">
+                <Info className="h-4 w-4 shrink-0 text-ink-muted" />
+                <span>This version was superseded by a newer Ready to Print version.</span>
               </div>
             )}
-          </div>
+          </section>
 
           {/* Automated Compliance Check Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-900">Automated Compliance Check</h2>
+          <section className="surface-card space-y-3.5 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-ink">Compliance Findings</h2>
                 <CheckStatusPill
                   status={selectedVersion.check_status}
                   findingsCount={findings.length}
                 />
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleRecheck}
-                  disabled={rechecking}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${rechecking ? 'animate-spin' : ''}`} />
-                  {rechecking ? 'Checking…' : 'Re-run Check'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportVersionCsv}
-                  disabled={exportingCsv}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export Report CSV
-                </button>
-              </div>
+              {(allowRecheck || allowVersionCsv) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {allowRecheck && (
+                    <button
+                      type="button"
+                      onClick={handleRecheck}
+                      disabled={rechecking}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 text-ink-secondary ${rechecking ? 'animate-spin' : ''}`}
+                      />
+                      {rechecking ? 'Checking…' : 'Re-run Check'}
+                    </button>
+                  )}
+                  {allowVersionCsv && (
+                    <button
+                      type="button"
+                      onClick={handleExportVersionCsv}
+                      disabled={exportingCsv}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60"
+                    >
+                      <Download className="h-3.5 w-3.5 text-ink-secondary" />
+                      {exportingCsv ? 'Exporting…' : 'Version CSV'}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
+            {/* Severity counts / filters */}
+            {findings.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SEVERITY_FILTERS.map((filter) => {
+                  const count =
+                    filter.id === 'ALL'
+                      ? severityCounts.all
+                      : filter.id === 'ERROR'
+                        ? severityCounts.errors
+                        : severityCounts.warnings;
+                  const active = severityFilter === filter.id;
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => setSeverityFilter(filter.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-accent bg-accent text-accent-fg'
+                          : 'border-line bg-surface-muted/60 text-ink-secondary hover:text-ink'
+                      }`}
+                    >
+                      <span>{filter.label}</span>
+                      <span className="font-mono text-[10px] opacity-80 tabular-nums">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {selectedVersion.check_status === 'FAILED' && (
-              <div className="flex flex-col gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-800 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-900 sm:flex-row sm:items-center sm:justify-between dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200">
                 <span>
                   {latestCheckRun?.error_message ||
                     'Compliance check failed to complete. Please retry.'}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleRecheck}
-                  disabled={rechecking}
-                  className="shrink-0 rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
-                >
-                  Retry Check
-                </button>
+                {allowRecheck && (
+                  <button
+                    type="button"
+                    onClick={handleRecheck}
+                    disabled={rechecking}
+                    className="shrink-0 rounded-md bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-800 dark:bg-rose-600"
+                  >
+                    Retry Check
+                  </button>
+                )}
               </div>
             )}
 
             {selectedVersion.check_status === 'PASS' && findings.length === 0 && (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs font-medium text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs font-medium text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>No automated compliance issues detected against rules 1.1–3.3.</span>
               </div>
             )}
 
-            {findings.length > 0 && (
-              <div className="space-y-2">
-                {findings.map((f) => (
-                  <div
-                    key={f.id}
-                    className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 space-y-1.5"
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        Rule {f.rule_id}
-                      </span>
-                      <span className="inline-flex rounded border border-amber-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-900">
-                        {f.error_type}
-                      </span>
-                      <span className="inline-flex rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {f.panel}
-                      </span>
-                      {f.location_hint && (
-                        <span className="text-[11px] text-slate-500">· {f.location_hint}</span>
-                      )}
-                    </div>
-                    <p className="text-xs leading-relaxed text-slate-800">{f.detail}</p>
-                  </div>
-                ))}
+            {findings.length > 0 && filteredFindings.length === 0 && (
+              <div className="rounded-lg border border-line bg-surface-muted/40 px-4 py-6 text-center text-xs text-ink-secondary">
+                No {severityFilter.toLowerCase()} findings recorded for this version.
+              </div>
+            )}
+
+            {filteredFindings.length > 0 && (
+              <div className="space-y-2.5">
+                {filteredFindings.map((f) => {
+                  const isError = f.severity === 'ERROR';
+                  return (
+                    <article
+                      key={f.id}
+                      className={`rounded-lg border p-3.5 space-y-2 ${
+                        isError
+                          ? 'border-rose-200/90 bg-rose-50/40 dark:border-rose-900/70 dark:bg-rose-950/20'
+                          : 'border-amber-200/90 bg-amber-50/45 dark:border-amber-900/70 dark:bg-amber-950/20'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex rounded bg-accent px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent-fg tabular-nums">
+                          Rule {f.rule_id}
+                        </span>
+                        <SeverityPill severity={f.severity} />
+                        <span className="inline-flex rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                          {f.error_type}
+                        </span>
+                        <span className="inline-flex rounded border border-line bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
+                          {f.panel}
+                        </span>
+                        {f.location_hint && (
+                          <span className="text-[11px] text-ink-muted">
+                            · {f.location_hint}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs leading-relaxed text-ink">{f.detail}</p>
+                    </article>
+                  );
+                })}
               </div>
             )}
 
             {/* Collapsible Telemetry Accordion */}
             {latestCheckRun && (
-              <div className="border-t border-slate-100 pt-2">
+              <div className="border-t border-line pt-2.5">
                 <button
                   type="button"
                   onClick={() => setTelemetryOpen((prev) => !prev)}
-                  className="flex w-full items-center justify-between text-xs font-medium text-slate-500 hover:text-slate-800"
+                  className="flex w-full items-center justify-between text-xs font-medium text-ink-secondary transition-colors hover:text-ink"
                 >
                   <span>Inspection Evidence &amp; Telemetry</span>
                   {telemetryOpen ? (
@@ -668,24 +754,30 @@ export function ArtworkDetailPage() {
                   )}
                 </button>
                 {telemetryOpen && (
-                  <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-3">
+                  <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded-lg border border-line bg-surface-muted/50 p-3 text-xs sm:grid-cols-3">
                     <div>
-                      <div className="text-[10px] uppercase text-slate-400">Provider</div>
-                      <div className="font-mono font-semibold text-slate-800">
+                      <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                        Provider
+                      </div>
+                      <div className="mt-0.5 font-mono font-semibold text-ink">
                         {latestCheckRun.provider_used || '—'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase text-slate-400">Duration</div>
-                      <div className="font-mono font-semibold text-slate-800 tabular-nums">
+                      <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                        Duration
+                      </div>
+                      <div className="mt-0.5 font-mono font-semibold text-ink tabular-nums">
                         {latestCheckRun.duration_ms != null
                           ? `${latestCheckRun.duration_ms} ms`
                           : '—'}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase text-slate-400">Est. Cost</div>
-                      <div className="font-mono font-semibold text-slate-800 tabular-nums">
+                      <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                        Est. Cost
+                      </div>
+                      <div className="mt-0.5 font-mono font-semibold text-ink tabular-nums">
                         {latestCheckRun.cost_usd_estimate != null
                           ? `$${Number(latestCheckRun.cost_usd_estimate).toFixed(5)}`
                           : '—'}
@@ -695,70 +787,74 @@ export function ArtworkDetailPage() {
                 )}
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Version Decision History Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          {/* Version Decision History */}
+          <section className="surface-card space-y-3 p-4 sm:p-5">
             <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-slate-500" />
-              <h2 className="text-sm font-bold text-slate-900">
+              <History className="h-4 w-4 text-ink-muted" />
+              <h2 className="text-sm font-semibold text-ink">
                 Version Decision History (v{selectedVersion.version_number})
               </h2>
             </div>
 
             {decisions.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-muted">
                 No approval or rejection decisions recorded for this version yet.
               </p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-line">
                 {decisions.map((d) => (
-                  <div key={d.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1">
+                  <div key={d.id} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900">
+                        <span className="font-mono text-xs font-bold text-ink tabular-nums">
                           Step {d.step_order}
                         </span>
-                        <RolePill role={d.role} />
-                        <span className="text-xs font-medium text-slate-700">
+                        <RolePill role={d.role} showDot />
+                        <span className="text-xs font-medium text-ink">
                           {d.reviewer_name}
                         </span>
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                             d.decision === 'APPROVED'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-300'
                           }`}
                         >
                           {d.decision}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 tabular-nums">
+                      <span className="text-[11px] text-ink-muted tabular-nums">
                         {formatDuration(d.duration_seconds)} · {formatTimestamp(d.decided_at)}
                       </span>
                     </div>
                     {d.comment && (
-                      <p className="text-xs text-slate-600 pl-0.5">“{d.comment}”</p>
+                      <p className="pl-0.5 text-xs leading-relaxed text-ink-secondary">
+                        “{d.comment}”
+                      </p>
                     )}
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </div>
       </div>
 
-      <UploadArtworkModal
-        isOpen={uploadOpen}
-        onClose={() => setUploadOpen(false)}
-        onUploaded={() => loadDetail(false)}
-        existingArtwork={{
-          artwork_code: artwork.artwork_code,
-          product_code: artwork.product?.product_code || '',
-          title: artwork.title,
-          next_version_number: nextVersionNumber,
-        }}
-      />
+      {canUploadRevision && (
+        <UploadArtworkModal
+          isOpen={uploadOpen}
+          onClose={() => setUploadOpen(false)}
+          onUploaded={() => loadDetail(false)}
+          existingArtwork={{
+            artwork_code: artwork.artwork_code,
+            product_code: artwork.product?.product_code || '',
+            title: artwork.title,
+            next_version_number: nextVersionNumber,
+          }}
+        />
+      )}
     </div>
   );
 }
