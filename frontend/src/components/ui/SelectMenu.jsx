@@ -116,7 +116,7 @@ export function SelectMenu({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute inset-x-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-line bg-surface-elevated p-1 shadow-popover animate-fade-in sm:right-auto sm:w-full sm:min-w-[190px]"
+          className="absolute inset-x-0 z-50 mt-1.5 overflow-hidden rounded-xl border border-line-strong bg-surface-elevated p-1 shadow-2xl ring-1 ring-black/10 dark:ring-white/15 animate-fade-in sm:right-auto sm:w-full sm:min-w-[190px]"
         >
           {options.map((option, idx) => {
             const isSelected = option.value === value;

@@ -213,35 +213,37 @@ export function AuditTrailPage() {
 
       {/* Filters & Ledger */}
       <div className="surface-card">
-        <div className="flex flex-col gap-3 rounded-t-xl border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-            <SelectMenu
-              value={entityType}
-              onChange={setEntityType}
-              options={ENTITY_TYPE_OPTIONS}
-              ariaLabel="Filter by entity type"
-              className="w-full sm:w-48 sm:shrink-0"
-            />
+        <div className="flex flex-col gap-2.5 rounded-t-xl border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <SelectMenu
+            value={entityType}
+            onChange={setEntityType}
+            options={ENTITY_TYPE_OPTIONS}
+            ariaLabel="Filter by entity type"
+            className="w-full sm:w-48 sm:shrink-0"
+          />
 
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:justify-end">
             <input
               type="text"
               value={entityId}
               onChange={(e) => setEntityId(e.target.value)}
               placeholder="Filter by entity_id…"
               aria-label="Filter by entity ID"
-              className="min-h-[40px] w-full min-w-0 rounded-lg border border-line bg-surface-muted/60 px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-ink-muted transition-colors focus:border-ink focus:bg-surface focus:outline-none sm:min-h-0 sm:max-w-xs"
+              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-line bg-surface-muted/60 px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-ink-muted transition-colors focus:border-ink focus:bg-surface focus:outline-none sm:min-h-0 sm:max-w-xs"
             />
-          </div>
 
-          <button
-            type="button"
-            onClick={loadLogs}
-            disabled={loading}
-            className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50 sm:min-h-0 sm:w-auto"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+            <button
+              type="button"
+              onClick={loadLogs}
+              disabled={loading}
+              aria-label="Refresh audit logs"
+              title="Refresh audit logs"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
+            >
+              <RefreshCw className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -409,24 +411,30 @@ export function AuditTrailPage() {
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2 text-[11px] text-ink-secondary">
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        <span>{entry.entity_type}</span>
+                    <div className="grid grid-cols-1 gap-1.5 border-t border-line pt-2 text-[11px] text-ink-secondary">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="w-14 shrink-0 font-medium text-ink-muted">Entity</span>
+                        <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
+                          <span className="text-ink-secondary">{entry.entity_type}</span>
+                          <CopyableHash
+                            value={entry.entity_id}
+                            label="Entity ID"
+                            start={6}
+                            end={4}
+                            className="text-[11px] text-ink-muted"
+                          />
+                        </span>
+                      </div>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="w-14 shrink-0 font-medium text-ink-muted">SHA-256</span>
                         <CopyableHash
-                          value={entry.entity_id}
-                          label="Entity ID"
-                          start={6}
-                          end={4}
-                          className="text-[11px] text-ink-muted"
+                          value={entry.entry_hash}
+                          label="Entry hash"
+                          start={8}
+                          end={6}
+                          className="text-[11px] text-ink"
                         />
-                      </span>
-                      <CopyableHash
-                        value={entry.entry_hash}
-                        label="Entry hash"
-                        start={8}
-                        end={6}
-                        className="text-[11px] text-ink"
-                      />
+                      </div>
                     </div>
 
                     {isExpanded && (

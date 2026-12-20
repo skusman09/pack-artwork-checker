@@ -168,7 +168,7 @@ export function QueuePage() {
                 type="button"
                 onClick={handleExportCsv}
                 disabled={exporting}
-                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60 sm:min-h-0 sm:w-auto"
+                className="flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60 sm:inline-flex sm:min-h-0 sm:w-auto"
               >
                 <Download className="h-4 w-4 shrink-0 text-ink-secondary" />
                 {exporting ? 'Exporting…' : 'Export Consolidated CSV'}
@@ -178,7 +178,7 @@ export function QueuePage() {
               <button
                 type="button"
                 onClick={() => setUploadOpen(true)}
-                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover sm:min-h-0 sm:w-auto"
+                className="flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover sm:inline-flex sm:min-h-0 sm:w-auto"
               >
                 <Plus className="h-4 w-4 shrink-0" />
                 Upload Artwork
@@ -231,7 +231,7 @@ export function QueuePage() {
       <div className="surface-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div
-            className="-mx-4 flex flex-nowrap items-center gap-1 overflow-x-auto px-4 pb-0.5 lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0"
+            className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-1 overflow-x-auto px-4 lg:mx-0 lg:overflow-visible lg:px-0"
             role="tablist"
             aria-label="Queue filters"
           >
@@ -244,7 +244,7 @@ export function QueuePage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors min-h-[36px] lg:min-h-0 ${
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 sm:text-sm lg:min-h-0 lg:text-xs ${
                     active
                       ? 'bg-accent text-accent-fg'
                       : 'text-ink-secondary hover:bg-surface-muted hover:text-ink'
@@ -540,7 +540,7 @@ function KpiCard({ label, value, loading = false, tone = 'default', className = 
           : 'text-ink';
 
   return (
-    <div className={`rounded-xl border border-line bg-surface px-4 py-3 text-left ${className}`}>
+    <div className={`min-w-0 rounded-xl border border-line bg-surface px-4 py-3 text-left ${className}`}>
       <div className="truncate text-xs font-medium text-ink-secondary">{label}</div>
       {loading ? (
         <Skeleton className="mt-2 h-7 w-12" />

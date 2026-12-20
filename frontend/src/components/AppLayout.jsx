@@ -70,7 +70,7 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-canvas text-ink">
-      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {/* Left: Brand | Hairline Divider | Inline Primary Nav */}
           <div className="flex min-w-0 items-center gap-4">
@@ -201,9 +201,9 @@ export function AppLayout() {
           </div>
         </div>
 
-        {/* Mobile slide-down menu */}
+        {/* Mobile overlay dropdown menu (never shifts page content) */}
         {mobileMenuOpen && (
-          <div className="border-t border-line bg-surface px-4 py-3 shadow-popover md:hidden animate-fade-in">
+          <div className="absolute inset-x-0 top-full z-40 border-b border-line bg-surface px-4 py-3 shadow-2xl md:hidden animate-fade-in">
             <nav className="space-y-1" aria-label="Mobile primary">
               {navItems.map((item) => (
                 <NavLink
@@ -257,6 +257,15 @@ export function AppLayout() {
           </div>
         )}
       </header>
+
+      {/* Click-to-dismiss backdrop behind mobile navigation overlay */}
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 top-14 z-30 bg-black/40 backdrop-blur-[1px] md:hidden animate-fade-in"
+        />
+      )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <Outlet />
