@@ -39,11 +39,16 @@ export default {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
         },
+        'indeterminate-bar': {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(350%)' },
+        },
       },
       animation: {
         'toast-in': 'toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1)',
         'drawer-in': 'drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1)',
         'fade-in': 'fade-in 180ms ease-out',
+        'indeterminate-bar': 'indeterminate-bar 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite',
       },
     },
   },

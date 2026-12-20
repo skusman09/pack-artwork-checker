@@ -398,12 +398,15 @@ export function UploadArtworkModal({
 
           {submitting && (
             <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-3 text-xs text-sky-900 dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-200">
-              <div className="flex items-center gap-2 font-medium">
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                <span>Uploading artwork &amp; running automated OCR + rule checks…</span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900/60">
-                <div className="h-full w-2/3 animate-pulse rounded-full bg-sky-600 dark:bg-sky-400" />
+              <p className="font-medium">
+                Uploading artwork &amp; running automated OCR + rule checks…
+              </p>
+              <div
+                role="progressbar"
+                aria-label="Upload and compliance check in progress"
+                className="h-1.5 w-full overflow-hidden rounded-full bg-sky-200/70 dark:bg-sky-900/60"
+              >
+                <div className="h-full w-1/3 rounded-full bg-sky-600 animate-indeterminate-bar dark:bg-sky-400" />
               </div>
             </div>
           )}
@@ -427,9 +430,11 @@ export function UploadArtworkModal({
               ) : (
                 <Upload className="h-4 w-4" />
               )}
-              {isNewVersion
-                ? `Upload v${existingArtwork.next_version_number}`
-                : 'Upload & Run Check'}
+              {submitting
+                ? 'Uploading & Checking…'
+                : isNewVersion
+                  ? `Upload v${existingArtwork.next_version_number}`
+                  : 'Upload & Run Check'}
             </button>
           </div>
         </form>
