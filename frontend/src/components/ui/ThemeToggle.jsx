@@ -12,7 +12,7 @@ export function ThemeToggle({ showLabel = false, className = '' }) {
       title={nextLabel}
       aria-label={nextLabel}
       className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink ${
-        showLabel ? 'px-2.5 py-1.5 text-xs font-medium' : 'h-8 w-8'
+        showLabel ? 'h-9 px-3 text-xs font-medium' : 'h-9 w-9'
       } ${className}`}
     >
       {isDark ? (

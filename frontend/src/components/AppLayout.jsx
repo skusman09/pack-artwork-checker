@@ -3,7 +3,11 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getShortUserName } from '../lib/format';
-import { getAllowedNavItems } from '../lib/permissions';
+import {
+  getAllowedNavItems,
+  getRoleDotClass,
+  getRoleLabel,
+} from '../lib/permissions';
 import { RolePill } from './StatusPill';
 import { ThemeToggle } from './ui/ThemeToggle';
 
@@ -117,16 +121,22 @@ export function AppLayout() {
                   aria-expanded={accountOpen}
                   aria-label="Account menu"
                   onClick={() => setAccountOpen((prev) => !prev)}
-                  className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-ink/10 ${
+                  className={`inline-flex h-9 items-center gap-2 rounded-lg px-2 transition-colors focus:outline-none focus:ring-2 focus:ring-ink/10 ${
                     accountOpen
-                      ? 'border-line-strong bg-surface-muted'
-                      : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/60'
+                      ? 'bg-surface-muted text-ink'
+                      : 'bg-transparent text-ink hover:bg-surface-muted/70'
                   }`}
                 >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line bg-surface-muted text-[10px] font-semibold text-ink">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-muted text-[11px] font-semibold text-ink">
                     {initials}
                   </span>
-                  <RolePill role={user.role} showDot />
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-ink">
+                    <span
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${getRoleDotClass(user.role)}`}
+                      aria-hidden="true"
+                    />
+                    {getRoleLabel(user.role)}
+                  </span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform ${
                       accountOpen ? 'rotate-180' : ''
@@ -140,19 +150,22 @@ export function AppLayout() {
                     aria-label="Account options"
                     className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-surface-elevated p-1.5 shadow-popover animate-fade-in"
                   >
-                    <div className="px-3 py-2.5">
-                      <div
-                        className="truncate text-sm font-semibold text-ink"
-                        title={user.full_name}
-                      >
-                        {user.full_name}
+                    <div className="space-y-2 px-3 py-2.5">
+                      <div>
+                        <div
+                          className="truncate text-sm font-semibold text-ink"
+                          title={user.full_name}
+                        >
+                          {user.full_name}
+                        </div>
+                        <div
+                          className="mt-0.5 truncate text-xs text-ink-muted"
+                          title={user.email}
+                        >
+                          {user.email}
+                        </div>
                       </div>
-                      <div
-                        className="mt-0.5 truncate text-xs text-ink-muted"
-                        title={user.email}
-                      >
-                        {user.email}
-                      </div>
+                      <RolePill role={user.role} showDot />
                     </div>
 
                     <div className="my-1 h-px bg-line" role="separator" />
@@ -183,7 +196,7 @@ export function AppLayout() {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
             >
               {mobileMenuOpen ? (
                 <X className="h-4 w-4" />
