@@ -5,8 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Download,
   History,
   Info,
@@ -72,7 +70,6 @@ export function ArtworkDetailPage() {
   const [acting, setActing] = useState(false);
   const [rechecking, setRechecking] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
-  const [telemetryOpen, setTelemetryOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const loadDetail = useCallback(
@@ -735,56 +732,6 @@ export function ArtworkDetailPage() {
                     </article>
                   );
                 })}
-              </div>
-            )}
-
-            {/* Collapsible Telemetry Accordion */}
-            {latestCheckRun && (
-              <div className="border-t border-line pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => setTelemetryOpen((prev) => !prev)}
-                  className="flex w-full items-center justify-between text-xs font-medium text-ink-secondary transition-colors hover:text-ink"
-                >
-                  <span>Inspection Evidence &amp; Telemetry</span>
-                  {telemetryOpen ? (
-                    <ChevronUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" />
-                  )}
-                </button>
-                {telemetryOpen && (
-                  <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded-lg border border-line bg-surface-muted/50 p-3 text-xs sm:grid-cols-3">
-                    <div>
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                        Provider
-                      </div>
-                      <div className="mt-0.5 font-mono font-semibold text-ink">
-                        {latestCheckRun.provider_used || '—'}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                        Duration
-                      </div>
-                      <div className="mt-0.5 font-mono font-semibold text-ink tabular-nums">
-                        {latestCheckRun.duration_ms != null
-                          ? `${latestCheckRun.duration_ms} ms`
-                          : '—'}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                        Est. Cost
-                      </div>
-                      <div className="mt-0.5 font-mono font-semibold text-ink tabular-nums">
-                        {latestCheckRun.cost_usd_estimate != null
-                          ? `$${Number(latestCheckRun.cost_usd_estimate).toFixed(5)}`
-                          : '—'}
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </section>
