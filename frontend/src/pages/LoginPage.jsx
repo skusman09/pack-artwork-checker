@@ -72,34 +72,34 @@ export function LoginPage() {
       </div>
 
       {/* Left editorial compliance panel (desktop lg+) */}
-      <aside className="hidden border-r border-line bg-surface-muted/45 lg:col-span-6 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:px-10 lg:py-8 xl:col-span-7 xl:px-14 xl:py-9">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-card">
-            <ShieldCheck className="h-4 w-4" />
+      <aside className="hidden border-r border-line bg-surface-muted/45 lg:col-span-6 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:px-10 lg:py-8 xl:col-span-7 xl:px-16 xl:py-10">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-card">
+            <ShieldCheck className="h-5 w-5" />
           </div>
           <div className="leading-tight">
-            <div className="text-sm font-semibold tracking-tight text-ink">PackGuard</div>
-            <div className="text-[11px] text-ink-muted">Pack Artwork Compliance</div>
+            <div className="text-base font-semibold tracking-tight text-ink">PackGuard</div>
+            <div className="text-xs text-ink-muted">Pack Artwork Compliance</div>
           </div>
         </div>
 
-        <div className="my-4 max-w-xl space-y-5">
-          <div className="space-y-2">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+        <div className="my-6 max-w-2xl space-y-6 xl:space-y-7">
+          <div className="space-y-2.5 xl:space-y-3">
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-ink-muted">
               Indian Packaging &amp; Labelling Governance
             </p>
-            <h1 className="text-2xl font-semibold leading-tight tracking-tight text-ink xl:text-3xl">
+            <h1 className="text-3xl font-semibold leading-[1.15] tracking-tight text-ink xl:text-4xl">
               Clear sign-off before anything goes to print.
             </h1>
-            <p className="text-sm leading-relaxed text-ink-secondary">
+            <p className="max-w-xl text-sm leading-relaxed text-ink-secondary xl:text-[15px]">
               Automated OCR and rule checks assist reviewers against statutory pack declarations
               and master SKUs. Human approvals advance every version sequentially with an
               append-only SHA-256 audit ledger.
             </p>
           </div>
 
-          <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
               5-Step Sequential Approval Flow
             </div>
             <ol className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card">
@@ -108,17 +108,17 @@ export function LoginPage() {
                 return (
                   <li
                     key={step.index}
-                    className="flex items-center justify-between gap-4 px-3.5 py-2"
+                    className="flex items-center justify-between gap-4 px-4 py-2.5 xl:py-3"
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line bg-surface-muted font-mono text-[10px] font-semibold text-ink tabular-nums">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line bg-surface-muted font-mono text-[11px] font-semibold text-ink tabular-nums">
                         {step.index}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold leading-tight text-ink">
+                        <div className="text-[13px] font-semibold leading-snug text-ink">
                           {step.label}
                         </div>
-                        <div className="truncate text-[11px] leading-tight text-ink-muted">
+                        <div className="truncate text-xs leading-snug text-ink-muted">
                           {meta?.description}
                         </div>
                       </div>
@@ -131,43 +131,43 @@ export function LoginPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-line pt-3.5 text-xs text-ink-muted">
+        <div className="flex items-center justify-between border-t border-line pt-4 text-xs text-ink-muted">
           <span>Tamper-evident audit chain · Role-isolated permissions</span>
           <span className="font-mono">Rules 1.1–3.3</span>
         </div>
       </aside>
 
       {/* Right sign-in panel */}
-      <main className="flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-6 lg:col-span-6 lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-6 xl:col-span-5">
-        <div className="w-full max-w-md">
+      <main className="flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-6 lg:col-span-6 lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-6 xl:col-span-5 xl:px-10">
+        <div className="w-full max-w-[460px] xl:max-w-[480px]">
           {/* Mobile brand header */}
           <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-fg shadow-card">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-fg shadow-card">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <h1 className="text-xl font-semibold tracking-tight text-ink">PackGuard</h1>
-            <p className="mt-1 text-xs text-ink-secondary">
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">PackGuard</h1>
+            <p className="mt-1 text-sm text-ink-secondary">
               Pack Artwork Compliance &amp; Version Approval
             </p>
           </div>
 
-          <div className="surface-card p-5 sm:p-6">
-            <div className="mb-4 hidden lg:block">
-              <h2 className="text-base font-semibold tracking-tight text-ink">
+          <div className="surface-card p-6 sm:p-7 xl:p-8">
+            <div className="mb-5 hidden lg:block">
+              <h2 className="text-xl font-semibold tracking-tight text-ink">
                 Sign in to workspace
               </h2>
-              <p className="mt-0.5 text-xs text-ink-secondary">
+              <p className="mt-1 text-sm text-ink-secondary">
                 Use your reviewer credentials to access your approval queue.
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3">
+            <form onSubmit={handleSubmit} className="space-y-3.5 xl:space-y-4">
               {error && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200"
+                  className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200"
                 >
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   <span>{error}</span>
                 </div>
               )}
@@ -175,7 +175,7 @@ export function LoginPage() {
               {hint && !error && (
                 <div
                   role="status"
-                  className="rounded-lg border border-line bg-surface-muted/70 px-3 py-1.5 text-xs text-ink-secondary"
+                  className="rounded-lg border border-line bg-surface-muted/70 px-3.5 py-2 text-xs text-ink-secondary"
                 >
                   {hint}
                 </div>
@@ -184,7 +184,7 @@ export function LoginPage() {
               <div>
                 <label
                   htmlFor="login-email"
-                  className="block text-[11px] font-semibold uppercase tracking-wide text-ink-secondary"
+                  className="block text-xs font-semibold uppercase tracking-wide text-ink-secondary"
                 >
                   Email
                 </label>
@@ -197,14 +197,14 @@ export function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="reviewer@company.com"
-                  className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
+                  className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="login-password"
-                  className="block text-[11px] font-semibold uppercase tracking-wide text-ink-secondary"
+                  className="block text-xs font-semibold uppercase tracking-wide text-ink-secondary"
                 >
                   Password
                 </label>
@@ -218,14 +218,14 @@ export function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
+                  className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting && !activeDemoEmail ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -237,17 +237,17 @@ export function LoginPage() {
             </form>
 
             {DEMO_LOGIN_ENABLED && (
-              <div className="mt-4 border-t border-line pt-3.5">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+              <div className="mt-5 border-t border-line pt-4 xl:mt-6 xl:pt-5">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                     Demo Reviewer Accounts
                   </span>
-                  <span className="text-[10px] text-ink-muted">
+                  <span className="text-[11px] text-ink-muted">
                     {DEMO_LOGIN_PASSWORD ? 'Click to sign in' : 'Click to fill email'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {DEMO_ACCOUNTS.map((account) => {
                     const isActive = activeDemoEmail === account.email;
                     return (
@@ -257,23 +257,23 @@ export function LoginPage() {
                         disabled={submitting}
                         onClick={() => handleDemoSelect(account)}
                         title={account.email}
-                        className={`group flex items-start justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors disabled:cursor-not-allowed ${
+                        className={`group flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed xl:py-2.5 ${
                           isActive
                             ? 'border-ink bg-surface-muted'
                             : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/70 disabled:opacity-50'
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <span
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${account.dotClass}`}
+                              className={`h-2 w-2 shrink-0 rounded-full ${account.dotClass}`}
                               aria-hidden="true"
                             />
-                            <span className="truncate text-xs font-semibold leading-tight text-ink">
+                            <span className="truncate text-xs font-semibold leading-snug text-ink xl:text-[13px]">
                               {account.label}
                             </span>
                           </div>
-                          <div className="mt-0.5 pl-3 font-mono text-[10px] leading-tight text-ink-muted">
+                          <div className="mt-0.5 pl-4 font-mono text-[11px] leading-snug text-ink-muted">
                             {account.capability}
                           </div>
                         </div>
@@ -285,7 +285,7 @@ export function LoginPage() {
                   })}
                 </div>
 
-                <p className="mt-2 text-[11px] leading-snug text-ink-muted">
+                <p className="mt-2.5 text-xs leading-snug text-ink-muted">
                   Includes two Design Lead accounts to test the Step 1 no-self-approval rule.
                 </p>
               </div>
