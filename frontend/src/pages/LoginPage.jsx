@@ -32,7 +32,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [hint, setHint] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [selectedDemoEmail, setSelectedDemoEmail] = useState(null);
 
@@ -43,7 +42,6 @@ export function LoginPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
-    setHint('');
     setSubmitting(true);
     try {
       await login(email.trim(), password);
@@ -63,43 +61,28 @@ export function LoginPage() {
 
     if (!DEMO_LOGIN_PASSWORD) {
       setPassword('');
-      setHint(`${account.label} email filled. Enter the demo password and click Sign In.`);
       passwordInputRef.current?.focus();
       return;
     }
 
     setPassword(DEMO_LOGIN_PASSWORD);
-    setHint(`${account.label} selected. Click Sign In to continue.`);
-    signInButtonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     signInButtonRef.current?.focus({ preventScroll: true });
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-canvas text-ink lg:grid lg:h-dvh lg:grid-cols-12 lg:overflow-hidden">
-      {/* Desktop theme toggle */}
-      <div className="hidden lg:block lg:absolute lg:right-6 lg:top-5 lg:z-10">
-        <ThemeToggle showLabel />
-      </div>
-
+    <div className="min-h-screen overflow-x-clip bg-canvas text-ink lg:grid lg:grid-cols-12">
       {/* Left editorial compliance panel (desktop lg+) */}
-      <aside className="hidden border-r border-line bg-surface-muted/45 lg:col-span-6 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:px-10 lg:py-8 xl:col-span-7 xl:px-16 xl:py-10">
-        <div className="flex items-center justify-between gap-4">
+      <aside className="hidden border-r border-line bg-surface-muted/45 lg:col-span-6 lg:flex lg:min-h-screen lg:flex-col lg:justify-between lg:px-10 lg:py-8 xl:col-span-7 xl:px-16 xl:py-10">
+        <div>
           <Link
             to="/"
-            className="flex items-center gap-3 rounded-md focus-visible:outline-offset-4"
+            className="inline-flex items-center gap-3 rounded-md focus-visible:outline-offset-4"
           >
             <BrandMark size={36} className="shadow-card" />
             <div className="leading-tight">
               <div className="text-base font-semibold tracking-tight text-ink">PackGuard</div>
               <div className="text-xs text-ink-muted">Pack Artwork Compliance</div>
             </div>
-          </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted/80 hover:text-ink"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-            <span>Overview</span>
           </Link>
         </div>
 
@@ -168,8 +151,21 @@ export function LoginPage() {
       </aside>
 
       {/* Right sign-in panel */}
-      <main className="flex min-h-screen flex-col items-center px-4 py-6 sm:px-6 sm:py-8 lg:col-span-6 lg:min-h-0 lg:justify-center lg:overflow-y-auto lg:px-8 lg:py-6 xl:col-span-5 xl:px-10">
-        <div className="w-full max-w-[460px] flex-1 flex flex-col justify-center lg:flex-none xl:max-w-[480px]">
+      <main className="flex min-h-screen flex-col px-4 py-6 sm:px-6 sm:py-8 lg:col-span-6 lg:px-8 lg:py-6 xl:col-span-5 xl:px-10">
+        {/* Desktop top row (non-overlapping flex bar above centered card) */}
+        <div className="hidden lg:mb-6 lg:flex lg:w-full lg:items-center lg:justify-between lg:gap-4">
+          <Link
+            to="/"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted/80 hover:text-ink"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <span>Overview</span>
+          </Link>
+          <ThemeToggle showLabel />
+        </div>
+
+        <div className="flex w-full flex-1 flex-col items-center justify-center">
+          <div className="w-full max-w-[460px] xl:max-w-[480px]">
           {/* Mobile / Tablet balanced top header row */}
           <div className="mb-6 flex items-center justify-between gap-2 lg:hidden">
             <Link
@@ -219,15 +215,6 @@ export function LoginPage() {
                 </div>
               )}
 
-              {hint && !error && (
-                <div
-                  role="status"
-                  className="rounded-lg border border-line bg-surface-muted/70 px-3.5 py-2 text-xs text-ink-secondary"
-                >
-                  {hint}
-                </div>
-              )}
-
               <div>
                 <label
                   htmlFor="login-email"
@@ -245,7 +232,6 @@ export function LoginPage() {
                   onChange={(e) => {
                     setEmail(e.target.value);
                     setSelectedDemoEmail(null);
-                    if (hint) setHint('');
                   }}
                   placeholder="reviewer@company.com"
                   className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
@@ -346,6 +332,7 @@ export function LoginPage() {
                 </p>
               </div>
             )}
+          </div>
           </div>
         </div>
       </main>
