@@ -28,22 +28,22 @@ export function WalkthroughPlayer({ url, ctaTo = '/login', ctaLabel = 'Try Live 
   const media = useMemo(() => normalizeWalkthroughUrl(url), [url]);
 
   return (
-    <div className="surface-card overflow-hidden">
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-muted/60 px-4 py-2.5">
-        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+    <div className="surface-card relative isolate overflow-hidden border-zinc-300/90 shadow-sm dark:border-line dark:shadow-card">
+      <div className="flex items-center justify-between gap-3 border-b border-zinc-300/90 bg-surface-muted/70 px-4 py-2.5 dark:border-line dark:bg-surface-muted/60">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-700 dark:text-ink-secondary">
           {media ? 'Product Walkthrough' : 'Live Evaluation Flow'}
         </span>
-        <span className="rounded-full border border-line bg-surface px-2.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
+        <span className="rounded-full border border-zinc-300/90 bg-surface px-2.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 dark:border-line dark:font-medium dark:text-ink-muted">
           {media ? media.provider.toUpperCase() : '5-Gate Preview'}
         </span>
       </div>
 
       {media?.type === 'iframe' && (
-        <div className="aspect-video w-full bg-canvas">
+        <div className="relative aspect-video w-full overflow-hidden bg-black">
           <iframe
             src={media.src}
             title="PackGuard product walkthrough"
-            className="h-full w-full border-0"
+            className="block h-full w-full border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             allowFullScreen
             loading="lazy"
@@ -53,13 +53,13 @@ export function WalkthroughPlayer({ url, ctaTo = '/login', ctaLabel = 'Try Live 
       )}
 
       {media?.type === 'video' && (
-        <div className="aspect-video w-full bg-black">
+        <div className="relative aspect-video w-full overflow-hidden bg-black">
           <video
             src={media.src}
             controls
             playsInline
             preload="metadata"
-            className="h-full w-full object-contain"
+            className="block h-full w-full object-contain"
           >
             Your browser does not support embedded walkthrough playback.
           </video>
@@ -72,7 +72,7 @@ export function WalkthroughPlayer({ url, ctaTo = '/login', ctaLabel = 'Try Live 
             <h3 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
               Explore the live compliance workspace
             </h3>
-            <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-ink-secondary sm:text-sm">
+            <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-zinc-700 sm:text-sm dark:text-ink-secondary">
               Walk through seeded packaging artworks end to end in three quick steps.
             </p>
 
@@ -80,15 +80,15 @@ export function WalkthroughPlayer({ url, ctaTo = '/login', ctaLabel = 'Try Live 
               {FALLBACK_STEPS.map((step) => (
                 <li
                   key={step.index}
-                  className="rounded-xl border border-line bg-surface p-4 shadow-card"
+                  className="rounded-xl border border-zinc-300/90 bg-surface p-4 shadow-sm dark:border-line dark:shadow-card"
                 >
-                  <div className="font-mono text-[11px] font-semibold tracking-wider text-ink-muted tabular-nums">
+                  <div className="font-mono text-[11px] font-semibold tracking-wider text-zinc-600 tabular-nums dark:text-ink-muted">
                     {step.index}
                   </div>
                   <div className="mt-1.5 text-sm font-semibold leading-snug text-ink">
                     {step.title}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-700 dark:text-ink-secondary">
                     {step.description}
                   </p>
                 </li>
