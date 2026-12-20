@@ -43,51 +43,52 @@ export const WORKFLOW_STEPS = Object.freeze([
   { index: 5, role: ROLES.PRINT_VENDOR, label: 'Print Vendor' },
 ]);
 
+// Option B: Reserve emerald/amber/rose/sky strictly for statuses.
+// Role pills stay neutral/clinical with distinct colored identity dots.
+const INTERNAL_ROLE_BADGE = 'bg-surface-muted/70 text-ink border-line';
+const EXTERNAL_ROLE_BADGE =
+  'bg-surface text-ink-secondary border-dashed border-line-strong';
+
 export const ROLE_META = Object.freeze({
   [ROLES.DESIGN_LEAD]: {
     label: 'Design Lead',
     shortLabel: 'Design',
     stepIndex: 1,
     description: 'Uploads artwork revisions and approves Step 1.',
-    badgeClass:
-      'bg-stone-100 text-stone-800 border-stone-300 dark:bg-stone-800/70 dark:text-stone-200 dark:border-stone-700',
-    dotClass: 'bg-stone-500 dark:bg-stone-400',
+    badgeClass: INTERNAL_ROLE_BADGE,
+    dotClass: 'bg-violet-600 dark:bg-violet-400',
   },
   [ROLES.BRAND_MANAGER]: {
     label: 'Brand Manager',
     shortLabel: 'Brand',
     stepIndex: 2,
     description: 'Reviews brand identity, claims, and approves Step 2.',
-    badgeClass:
-      'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/70',
-    dotClass: 'bg-sky-600 dark:bg-sky-400',
+    badgeClass: INTERNAL_ROLE_BADGE,
+    dotClass: 'bg-indigo-600 dark:bg-indigo-400',
   },
   [ROLES.REGULATORY]: {
     label: 'Regulatory',
     shortLabel: 'Regulatory',
     stepIndex: 3,
     description: 'Verifies statutory declarations, claims, and audit ledger.',
-    badgeClass:
-      'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
-    dotClass: 'bg-amber-600 dark:bg-amber-400',
+    badgeClass: INTERNAL_ROLE_BADGE,
+    dotClass: 'bg-orange-600 dark:bg-orange-400',
   },
   [ROLES.QUALITY]: {
     label: 'Quality',
     shortLabel: 'Quality',
     stepIndex: 4,
     description: 'Validates ingredients, legibility, and audit integrity.',
-    badgeClass:
-      'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
-    dotClass: 'bg-emerald-600 dark:bg-emerald-400',
+    badgeClass: INTERNAL_ROLE_BADGE,
+    dotClass: 'bg-teal-600 dark:bg-teal-400',
   },
   [ROLES.PRINT_VENDOR]: {
     label: 'Print Vendor',
     shortLabel: 'Vendor',
     stepIndex: 5,
     description: 'External printability sign-off (Step 5) and version report download.',
-    badgeClass:
-      'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700',
-    dotClass: 'bg-slate-500 dark:bg-slate-400',
+    badgeClass: EXTERNAL_ROLE_BADGE,
+    dotClass: 'bg-zinc-500 dark:bg-zinc-400',
   },
 });
 

@@ -1,7 +1,7 @@
 import { formatCheckStatus, formatSeverity, formatWorkflowStatus } from '../lib/format';
 import { getRoleBadgeClass, getRoleDotClass, getRoleLabel } from '../lib/permissions';
 
-export function RolePill({ role, showDot = false, className = '' }) {
+export function RolePill({ role, showDot = true, className = '' }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${getRoleBadgeClass(role)} ${className}`}
