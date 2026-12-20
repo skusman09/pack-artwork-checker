@@ -7,8 +7,7 @@ import {
   DEMO_LOGIN_ENABLED,
   DEMO_LOGIN_PASSWORD,
 } from '../lib/demoAccounts';
-import { ROLE_META, WORKFLOW_STEPS } from '../lib/permissions';
-import { RolePill } from '../components/StatusPill';
+import { ROLE_META, WORKFLOW_STEPS, getRoleDotClass } from '../lib/permissions';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
 export function LoginPage() {
@@ -102,28 +101,38 @@ export function LoginPage() {
             <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
               5-Step Sequential Approval Flow
             </div>
-            <ol className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface shadow-card">
-              {WORKFLOW_STEPS.map((step) => {
+            <ol className="surface-card px-5 py-4 xl:px-6 xl:py-5">
+              {WORKFLOW_STEPS.map((step, idx) => {
                 const meta = ROLE_META[step.role];
+                const isLast = idx === WORKFLOW_STEPS.length - 1;
                 return (
-                  <li
-                    key={step.index}
-                    className="flex items-center justify-between gap-4 px-4 py-2.5 xl:py-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line bg-surface-muted font-mono text-[11px] font-semibold text-ink tabular-nums">
+                  <li key={step.index} className="flex gap-3.5">
+                    <div className="flex flex-col items-center">
+                      <span className="relative z-10 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface font-mono text-[11px] font-semibold text-ink tabular-nums">
                         {step.index}
                       </span>
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-semibold leading-snug text-ink">
-                          {step.label}
-                        </div>
-                        <div className="truncate text-xs leading-snug text-ink-muted">
-                          {meta?.description}
-                        </div>
-                      </div>
+                      {!isLast && (
+                        <span
+                          aria-hidden="true"
+                          className="my-1 w-px flex-1 min-h-[16px] bg-line"
+                        />
+                      )}
                     </div>
-                    <RolePill role={step.role} showDot className="shrink-0" />
+
+                    <div className={`min-w-0 flex-1 ${isLast ? 'pb-0' : 'pb-3.5 xl:pb-4'}`}>
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${getRoleDotClass(step.role)}`}
+                          aria-hidden="true"
+                        />
+                        <span className="text-[13px] font-semibold leading-snug text-ink">
+                          {step.label}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs leading-snug text-ink-muted">
+                        {meta?.description}
+                      </p>
+                    </div>
                   </li>
                 );
               })}
