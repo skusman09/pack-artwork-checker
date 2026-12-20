@@ -346,13 +346,15 @@ def test_audit_chain_verification_and_csv_export(
 ) -> None:
     design1 = _login_headers(api_client, "design1@packguard.test")
     design2 = _login_headers(api_client, "design2@packguard.test")
+    regulatory = _login_headers(api_client, "regulatory@packguard.test")
+    quality = _login_headers(api_client, "quality@packguard.test")
 
     upload_body = _upload_sample(api_client, design1, _A02_V2_PATH).json()
     v1_id = upload_body["version_id"]
     assert api_client.post(f"/api/versions/{v1_id}/approve", headers=design2).status_code == 200
 
-    # Verify live SHA-256 hash chain over real PostgreSQL entries.
-    verify_resp = api_client.get("/api/audit/verify", headers=design1)
+    # Verify live SHA-256 hash chain over real PostgreSQL entries (Regulatory & Quality allowed).
+    verify_resp = api_client.get("/api/audit/verify", headers=regulatory)
     assert verify_resp.status_code == 200, verify_resp.text
     verify_body = verify_resp.json()
     assert verify_body["valid"] is True
@@ -360,16 +362,21 @@ def test_audit_chain_verification_and_csv_export(
     assert len(verify_body["head_hash"]) == 64
     assert verify_body["broken_at_id"] is None
     assert verify_body["reason"] is None
+    assert api_client.get("/api/audit/verify", headers=quality).status_code == 200
+
+    # Non-audit roles cannot read or verify the system audit ledger.
+    assert api_client.get("/api/audit/verify", headers=design1).status_code == 403
+    assert api_client.get("/api/audit", headers=design1).status_code == 403
 
     # No mutating routes are exposed on /api/audit.
-    assert api_client.put("/api/audit", headers=design1, json={}).status_code == 405
-    assert api_client.patch("/api/audit", headers=design1, json={}).status_code == 405
-    assert api_client.delete("/api/audit", headers=design1).status_code == 405
+    assert api_client.put("/api/audit", headers=regulatory, json={}).status_code == 405
+    assert api_client.patch("/api/audit", headers=regulatory, json={}).status_code == 405
+    assert api_client.delete("/api/audit", headers=regulatory).status_code == 405
 
     # Filtering and chronological ordering work on GET /api/audit.
     audit_asc = api_client.get(
         f"/api/audit?entity_type=artwork_version&entity_id={v1_id}&order=asc",
-        headers=design1,
+        headers=regulatory,
     )
     assert audit_asc.status_code == 200
     events = [row["event_type"] for row in audit_asc.json()]
@@ -683,3 +690,63 @@ def test_export_all_artworks_csv_fail_closed_statuses(
     ]
     # 1 auth user SELECT + max 5 constant batch SELECTs (artworks, versions, completed runs, failed runs, findings).
     assert len(sql_statements) <= 6, f"Unexpected N+1 queries ({len(sql_statements)}): {sql_statements}"
+
+
+def test_rbac_endpoint_permission_matrix(api_client: TestClient) -> None:
+    """Enforce exact Role x Endpoint parity across all 5 seeded reviewer roles."""
+    headers_by_role = {
+        "DESIGN_LEAD": _login_headers(api_client, "design1@packguard.test"),
+        "BRAND_MANAGER": _login_headers(api_client, "brand@packguard.test"),
+        "REGULATORY": _login_headers(api_client, "regulatory@packguard.test"),
+        "QUALITY": _login_headers(api_client, "quality@packguard.test"),
+        "PRINT_VENDOR": _login_headers(api_client, "vendor@packguard.test"),
+    }
+
+    # Upload: DESIGN_LEAD only (all other roles must receive 403).
+    for role_name, headers in headers_by_role.items():
+        resp = _upload_sample(
+            api_client,
+            headers,
+            _A02_V1_PATH,
+            product_code="P2",
+            artwork_code=f"RBAC_{role_name}",
+        )
+        if role_name == "DESIGN_LEAD":
+            assert resp.status_code == 201, resp.text
+            version_id = resp.json()["version_id"]
+        else:
+            assert resp.status_code == 403, f"Expected 403 for {role_name} upload, got {resp.status_code}"
+
+    # Read queue, artwork detail, products, and single-version CSV: all 5 roles allowed.
+    for role_name, headers in headers_by_role.items():
+        assert api_client.get("/api/products", headers=headers).status_code == 200
+        assert api_client.get("/api/artworks", headers=headers).status_code == 200
+        assert api_client.get("/api/artworks/RBAC_DESIGN_LEAD", headers=headers).status_code == 200
+        assert (
+            api_client.get(f"/api/versions/{version_id}/report.csv", headers=headers).status_code
+            == 200
+        ), f"Expected 200 for {role_name} version report CSV"
+
+    # Consolidated CSV export: internal roles only (PRINT_VENDOR forbidden).
+    for role_name, headers in headers_by_role.items():
+        resp = api_client.get("/api/artworks/export-csv", headers=headers)
+        expected = 403 if role_name == "PRINT_VENDOR" else 200
+        assert resp.status_code == expected, f"{role_name} export-csv returned {resp.status_code}"
+
+    # Recheck trigger: PRINT_VENDOR forbidden; internal roles pass RBAC (404 on unknown version UUID).
+    missing_uuid = "00000000-0000-0000-0000-000000000000"
+    for role_name, headers in headers_by_role.items():
+        resp = api_client.post(f"/api/versions/{missing_uuid}/recheck", headers=headers)
+        expected = 403 if role_name == "PRINT_VENDOR" else 404
+        assert resp.status_code == expected, f"{role_name} recheck returned {resp.status_code}"
+
+    # Audit trail & hash-chain verification: REGULATORY and QUALITY only.
+    audit_allowed = {"REGULATORY", "QUALITY"}
+    for role_name, headers in headers_by_role.items():
+        expected = 200 if role_name in audit_allowed else 403
+        assert (
+            api_client.get("/api/audit", headers=headers).status_code == expected
+        ), f"{role_name} /api/audit mismatch"
+        assert (
+            api_client.get("/api/audit/verify", headers=headers).status_code == expected
+        ), f"{role_name} /api/audit/verify mismatch"

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.audit.models import AuditLog
 from app.audit.schemas import AuditLogResponse, AuditVerifyResponse
 from app.audit.service import verify_audit_chain
-from app.auth.deps import get_current_user
+from app.auth.deps import AUDIT_VIEW_ROLES, require_roles
 from app.auth.models import User
 from app.core.database import get_db
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/audit", tags=["audit"])
 @router.get("/verify", response_model=AuditVerifyResponse)
 def verify_audit_ledger(
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_roles(*AUDIT_VIEW_ROLES)),
 ) -> AuditVerifyResponse:
     """Recompute the full SHA-256 hash chain across all audit log entries."""
     return verify_audit_chain(db)
@@ -31,7 +31,7 @@ def list_audit_logs(
     limit: int = Query(default=100, ge=1, le=500),
     order: Literal["desc", "asc"] = Query(default="desc"),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_roles(*AUDIT_VIEW_ROLES)),
 ) -> list[AuditLog]:
     """List append-only audit log entries with optional entity filters."""
     stmt = select(AuditLog)

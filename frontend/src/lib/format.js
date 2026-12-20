@@ -1,72 +1,40 @@
-export const WORKFLOW_STEPS = [
-  { index: 1, role: 'DESIGN_LEAD', label: 'Design Lead' },
-  { index: 2, role: 'BRAND_MANAGER', label: 'Brand Manager' },
-  { index: 3, role: 'REGULATORY', label: 'Regulatory' },
-  { index: 4, role: 'QUALITY', label: 'Quality' },
-  { index: 5, role: 'PRINT_VENDOR', label: 'Print Vendor' },
-];
-
-export const ROLE_META = {
-  DESIGN_LEAD: {
-    label: 'Design Lead',
-    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200',
-  },
-  BRAND_MANAGER: {
-    label: 'Brand Manager',
-    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
-  },
-  REGULATORY: {
-    label: 'Regulatory',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-  },
-  QUALITY: {
-    label: 'Quality',
-    badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
-  },
-  PRINT_VENDOR: {
-    label: 'Print Vendor',
-    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  },
-  ADMIN: {
-    label: 'Admin',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
-  },
-};
-
-export function getRoleLabel(role) {
-  return ROLE_META[role]?.label || role || '—';
-}
-
-export function getRoleBadgeClass(role) {
-  return ROLE_META[role]?.badgeClass || 'bg-slate-100 text-slate-700 border-slate-200';
-}
+export {
+  ROLE_META,
+  WORKFLOW_STEPS,
+  getRoleBadgeClass,
+  getRoleLabel,
+} from './permissions';
 
 export function formatWorkflowStatus(status) {
   switch (status) {
     case 'IN_REVIEW':
       return {
         label: 'In Review',
-        className: 'bg-sky-50 text-sky-700 border-sky-200',
+        className:
+          'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/70',
       };
     case 'CHANGES_REQUESTED':
       return {
         label: 'Changes Requested',
-        className: 'bg-rose-50 text-rose-700 border-rose-200',
+        className:
+          'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70',
       };
     case 'READY_TO_PRINT':
       return {
         label: 'Ready to Print',
-        className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        className:
+          'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
       };
     case 'SUPERSEDED':
       return {
         label: 'Superseded',
-        className: 'bg-slate-100 text-slate-600 border-slate-200',
+        className:
+          'bg-stone-100 text-stone-600 border-stone-200 dark:bg-zinc-800/80 dark:text-zinc-400 dark:border-zinc-700',
       };
     default:
       return {
         label: status || 'Unknown',
-        className: 'bg-slate-100 text-slate-700 border-slate-200',
+        className: 'bg-surface-muted text-ink-secondary border-line',
       };
   }
 }
@@ -76,23 +44,54 @@ export function formatCheckStatus(status, findingsCount = 0) {
     case 'PASS':
       return {
         label: 'PASS',
-        className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        className:
+          'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
       };
     case 'ISSUES_FOUND':
       return {
-        label: findingsCount > 0 ? `${findingsCount} ${findingsCount === 1 ? 'Issue' : 'Issues'}` : 'Issues Found',
-        className: 'bg-amber-50 text-amber-800 border-amber-200',
+        label:
+          findingsCount > 0
+            ? `${findingsCount} ${findingsCount === 1 ? 'Issue' : 'Issues'}`
+            : 'Issues Found',
+        className:
+          'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
       };
     case 'FAILED':
       return {
         label: 'FAILED',
-        className: 'bg-rose-50 text-rose-700 border-rose-200',
+        className:
+          'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70',
       };
     case 'PENDING':
     default:
       return {
         label: 'PENDING',
-        className: 'bg-slate-100 text-slate-600 border-slate-200',
+        className:
+          'bg-stone-100 text-stone-600 border-stone-200 dark:bg-zinc-800/80 dark:text-zinc-400 dark:border-zinc-700',
+      };
+  }
+}
+
+export function formatSeverity(severity) {
+  switch (severity) {
+    case 'ERROR':
+      return {
+        label: 'Error',
+        className:
+          'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70',
+      };
+    case 'WARNING':
+      return {
+        label: 'Warning',
+        className:
+          'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+      };
+    case 'INFO':
+    default:
+      return {
+        label: severity || 'Info',
+        className:
+          'bg-stone-100 text-stone-700 border-stone-200 dark:bg-zinc-800/80 dark:text-zinc-300 dark:border-zinc-700',
       };
   }
 }
