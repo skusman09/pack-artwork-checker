@@ -532,21 +532,15 @@ def get_artwork_detail(
         if version.workflow_status != WorkflowStatus.IN_REVIEW or required_role is None:
             can_approve = False
             can_reject = False
-            block_reason = f"This version is {get_workflow_status_label(version.workflow_status)}."
+            block_reason = f"Version is {get_workflow_status_label(version.workflow_status)}."
         elif current_user.role != required_role:
             can_approve = False
             can_reject = False
-            block_reason = (
-                f"Waiting on {get_role_label(required_role)} for Step {version.current_step_index}. "
-                f"Your current role ({get_role_label(current_user.role)}) has read-only access for this step."
-            )
+            block_reason = f"Waiting on {get_role_label(required_role)} (Step {version.current_step_index})."
         elif version.uploaded_by == current_user.id:
             can_approve = False
             can_reject = True
-            block_reason = (
-                f"You uploaded this version and cannot approve it yourself. "
-                f"Another {get_role_label(required_role)} must approve this step, or you may reject it with comments."
-            )
+            block_reason = "You uploaded this version and cannot approve it."
         else:
             can_approve = True
             can_reject = True

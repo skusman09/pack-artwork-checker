@@ -481,7 +481,7 @@ export function ArtworkDetailPage() {
                     <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                     <span>
                       {selectedVersion.block_reason ||
-                        `You uploaded this version and cannot approve it yourself. Another ${getRoleLabel(selectedVersion.waiting_on_role)} must approve this step, or you may reject it with comments.`}
+                        'You uploaded this version and cannot approve it.'}
                     </span>
                   </div>
                   <button
@@ -583,7 +583,7 @@ export function ArtworkDetailPage() {
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <span>
                     {selectedVersion.block_reason ||
-                      `Waiting on ${getRoleLabel(selectedVersion.waiting_on_role)} for Step ${selectedVersion.current_step_index}. Your current role (${getRoleLabel(user?.role)}) has read-only access for this step.`}
+                      `Waiting on ${getRoleLabel(selectedVersion.waiting_on_role)} (Step ${selectedVersion.current_step_index}).`}
                   </span>
                 </div>
               )}

@@ -24,12 +24,11 @@ export function AccessDeniedState({
         </div>
 
         <h1 className="mt-3 text-lg font-semibold tracking-tight text-ink">
-          You don&apos;t have access to {resourceLabel}
+          Access restricted
         </h1>
 
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-          {message ||
-            "Your current role doesn't have permission to view this page. Switch to an authorized account or contact your workspace administrator if you need access."}
+          {message || `Your role doesn't have permission to view ${resourceLabel}.`}
         </p>
 
         <div className="mt-5 space-y-2.5 rounded-lg border border-line bg-surface-muted/70 p-4 text-left text-xs">
