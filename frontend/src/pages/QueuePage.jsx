@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowRight,
+  ChevronRight,
   Clock,
   Download,
   FileImage,
@@ -12,8 +12,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
-import { formatDuration } from '../lib/format';
 import {
+  formatDuration,
+  formatRelativeTime,
+  formatTimestamp,
+} from '../lib/format';
+import {
+  ROLES,
   canExportConsolidatedCsv,
   canUploadArtwork,
   getRoleLabel,
@@ -32,8 +37,25 @@ const FILTER_TABS = [
   { id: 'CHANGES_REQUESTED', label: 'Rejected' },
 ];
 
+function resolveWaitingInfo(row) {
+  if (row.waiting_on_role) {
+    return {
+      roleLabel: getRoleLabel(row.waiting_on_role),
+      duration: formatDuration(row.waiting_seconds),
+    };
+  }
+  if (row.latest_workflow_status === 'CHANGES_REQUESTED') {
+    return {
+      roleLabel: getRoleLabel(ROLES.DESIGN_LEAD),
+      duration: null,
+    };
+  }
+  return null;
+}
+
 export function QueuePage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
 
   const canUpload = canUploadArtwork(user?.role);
@@ -124,6 +146,10 @@ export function QueuePage() {
     }
   }
 
+  function openArtwork(artworkCode) {
+    navigate(`/artworks/${encodeURIComponent(artworkCode)}`);
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -162,24 +188,16 @@ export function QueuePage() {
         )}
       </div>
 
-      {/* KPI Strip */}
+      {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <KpiCard label="Total" value={kpis.total} loading={loading} />
         <KpiCard
-          label="Action Needed by Me"
+          label="Action Required"
           value={kpis.myTurn}
           loading={loading}
           tone={kpis.myTurn > 0 ? 'sky' : 'default'}
         />
-        <KpiCard
-          label="Total Artworks"
-          value={kpis.total}
-          loading={loading}
-        />
-        <KpiCard
-          label="In Review"
-          value={kpis.inReview}
-          loading={loading}
-        />
+        <KpiCard label="In Review" value={kpis.inReview} loading={loading} />
         <KpiCard
           label="Print Ready"
           value={kpis.readyToPrint}
@@ -204,7 +222,7 @@ export function QueuePage() {
         </div>
       )}
 
-      {/* Filter bar + Data presentation */}
+      {/* Filter bar + Table */}
       <div className="surface-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Queue filters">
@@ -265,7 +283,6 @@ export function QueuePage() {
           </div>
         </div>
 
-        {/* Loading State */}
         {loading ? (
           <>
             <div className="hidden md:block">
@@ -277,19 +294,20 @@ export function QueuePage() {
                     <th className="px-4 py-3">Auto-Check</th>
                     <th className="px-4 py-3">Workflow</th>
                     <th className="px-4 py-3">Waiting On</th>
-                    <th className="px-4 py-3 text-right">Action</th>
+                    <th className="px-4 py-3">Updated</th>
+                    <th className="w-10 px-4 py-3" />
                   </tr>
                 </thead>
                 <tbody>
-                  <SkeletonTableRows rows={5} columns={6} />
+                  <SkeletonTableRows rows={5} columns={7} />
                 </tbody>
               </table>
             </div>
             <div className="divide-y divide-line md:hidden">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div key={idx} className="space-y-2.5 p-4">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-4 w-44" />
+                  <Skeleton className="h-3 w-28" />
                   <div className="flex gap-2">
                     <Skeleton className="h-5 w-20 rounded-full" />
                     <Skeleton className="h-5 w-24 rounded-full" />
@@ -334,144 +352,158 @@ export function QueuePage() {
                     <th className="px-4 py-3">Auto-Check</th>
                     <th className="px-4 py-3">Workflow</th>
                     <th className="px-4 py-3">Waiting On</th>
-                    <th className="px-4 py-3 text-right">Action</th>
+                    <th className="px-4 py-3">Updated</th>
+                    <th className="w-10 px-4 py-3" aria-label="Open" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line bg-surface">
-                  {filteredRows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={`transition-colors hover:bg-surface-muted/55 ${
-                        row.can_current_user_act ? 'bg-sky-50/35 dark:bg-sky-950/15' : ''
-                      }`}
-                    >
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded border border-line bg-surface-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-ink">
-                            {row.artwork_code}
-                          </span>
-                          <span className="font-medium text-ink">{row.product_name}</span>
-                        </div>
-                        <div className="mt-0.5 text-xs text-ink-muted">
-                          {row.product_code}
-                          {row.variant ? ` · ${row.variant}` : ''}
-                        </div>
-                      </td>
+                  {filteredRows.map((row) => {
+                    const waiting = resolveWaitingInfo(row);
+                    const href = `/artworks/${encodeURIComponent(row.artwork_code)}`;
 
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span className="font-mono text-xs font-semibold text-ink tabular-nums">
-                          v{row.latest_version_number}
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <CheckStatusPill
-                          status={row.latest_check_status}
-                          findingsCount={row.findings_count}
-                        />
-                      </td>
-
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <WorkflowStatusPill status={row.latest_workflow_status} />
-                      </td>
-
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        {row.waiting_on_role ? (
-                          <div className="flex flex-col">
-                            <span className="text-xs font-medium text-ink">
-                              {getRoleLabel(row.waiting_on_role)}
-                            </span>
-                            <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-muted tabular-nums">
-                              <Clock className="h-3 w-3" />
-                              {formatDuration(row.waiting_seconds)}
-                            </span>
+                    return (
+                      <tr
+                        key={row.id}
+                        onClick={() => openArtwork(row.artwork_code)}
+                        className={`group cursor-pointer transition-colors hover:bg-surface-muted/60 ${
+                          row.can_current_user_act ? 'bg-sky-50/35 dark:bg-sky-950/15' : ''
+                        }`}
+                      >
+                        <td className="px-4 py-3.5">
+                          <Link
+                            to={href}
+                            onClick={(event) => event.stopPropagation()}
+                            className="font-medium text-ink transition-colors group-hover:text-ink hover:underline"
+                          >
+                            {row.product_name}
+                          </Link>
+                          <div className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                            {row.artwork_code} · {row.product_code}
+                            {row.variant ? (
+                              <span className="font-sans"> · {row.variant}</span>
+                            ) : null}
                           </div>
-                        ) : (
-                          <span className="text-xs text-ink-muted">—</span>
-                        )}
-                      </td>
+                        </td>
 
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <Link
-                          to={`/artworks/${encodeURIComponent(row.artwork_code)}`}
-                          className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                            row.can_current_user_act
-                              ? 'bg-accent text-accent-fg shadow-card hover:bg-accent-hover'
-                              : 'border border-line bg-surface text-ink-secondary hover:border-line-strong hover:bg-surface-muted hover:text-ink'
-                          }`}
-                        >
-                          {row.can_current_user_act ? 'Review' : 'Inspect'}
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span className="font-mono text-xs font-semibold text-ink tabular-nums">
+                            v{row.latest_version_number}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <CheckStatusPill
+                            status={row.latest_check_status}
+                            findingsCount={row.findings_count}
+                          />
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <WorkflowStatusPill status={row.latest_workflow_status} />
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          {waiting ? (
+                            <div className="flex flex-col">
+                              <span className="text-xs font-medium text-ink">
+                                {waiting.roleLabel}
+                              </span>
+                              {waiting.duration && (
+                                <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-ink-muted tabular-nums">
+                                  <Clock className="h-3 w-3" />
+                                  {waiting.duration}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-ink-muted">—</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span
+                            className="text-xs text-ink-muted tabular-nums"
+                            title={formatTimestamp(row.latest_uploaded_at)}
+                          >
+                            {formatRelativeTime(row.latest_uploaded_at)}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <ChevronRight
+                            className="ml-auto h-4 w-4 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+                            aria-hidden="true"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {/* Mobile Stacked Cards (< md) */}
             <div className="divide-y divide-line md:hidden">
-              {filteredRows.map((row) => (
-                <div
-                  key={row.id}
-                  className={`p-4 space-y-3 ${
-                    row.can_current_user_act ? 'bg-sky-50/35 dark:bg-sky-950/15' : 'bg-surface'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded border border-line bg-surface-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-ink">
-                          {row.artwork_code}
-                        </span>
-                        <span className="font-mono text-xs font-semibold text-ink-secondary tabular-nums">
-                          v{row.latest_version_number}
-                        </span>
+              {filteredRows.map((row) => {
+                const waiting = resolveWaitingInfo(row);
+                const href = `/artworks/${encodeURIComponent(row.artwork_code)}`;
+
+                return (
+                  <Link
+                    key={row.id}
+                    to={href}
+                    className={`block space-y-2.5 p-4 transition-colors active:bg-surface-muted/70 ${
+                      row.can_current_user_act ? 'bg-sky-50/35 dark:bg-sky-950/15' : 'bg-surface'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-ink">
+                          {row.product_name}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] text-ink-muted">
+                          {row.artwork_code} · {row.product_code} · v{row.latest_version_number}
+                        </div>
                       </div>
-                      <div className="mt-1.5 text-sm font-medium text-ink">
-                        {row.product_name}
-                      </div>
-                      <div className="text-xs text-ink-muted">
-                        {row.product_code}
-                        {row.variant ? ` · ${row.variant}` : ''}
-                      </div>
+                      <ChevronRight
+                        className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted"
+                        aria-hidden="true"
+                      />
                     </div>
 
-                    <Link
-                      to={`/artworks/${encodeURIComponent(row.artwork_code)}`}
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                        row.can_current_user_act
-                          ? 'bg-accent text-accent-fg hover:bg-accent-hover'
-                          : 'border border-line bg-surface text-ink-secondary hover:bg-surface-muted hover:text-ink'
-                      }`}
-                    >
-                      {row.can_current_user_act ? 'Review' : 'Inspect'}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <CheckStatusPill
+                        status={row.latest_check_status}
+                        findingsCount={row.findings_count}
+                      />
+                      <WorkflowStatusPill status={row.latest_workflow_status} />
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <CheckStatusPill
-                      status={row.latest_check_status}
-                      findingsCount={row.findings_count}
-                    />
-                    <WorkflowStatusPill status={row.latest_workflow_status} />
-                  </div>
-
-                  {row.waiting_on_role && (
-                    <div className="flex items-center justify-between border-t border-line pt-2 text-xs text-ink-secondary">
+                    <div className="flex items-center justify-between border-t border-line pt-2 text-[11px] text-ink-secondary">
                       <span>
-                        Waiting on <strong className="font-medium text-ink">{getRoleLabel(row.waiting_on_role)}</strong>
+                        {waiting ? (
+                          <>
+                            Waiting on{' '}
+                            <strong className="font-medium text-ink">
+                              {waiting.roleLabel}
+                            </strong>
+                            {waiting.duration ? (
+                              <span className="ml-1 text-ink-muted tabular-nums">
+                                ({waiting.duration})
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          'Complete'
+                        )}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-ink-muted tabular-nums">
-                        <Clock className="h-3 w-3" />
-                        {formatDuration(row.waiting_seconds)}
+                      <span className="text-ink-muted tabular-nums">
+                        {formatRelativeTime(row.latest_uploaded_at)}
                       </span>
                     </div>
-                  )}
-                </div>
-              ))}
+                  </Link>
+                );
+              })}
             </div>
           </>
         )}

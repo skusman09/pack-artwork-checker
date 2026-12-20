@@ -137,3 +137,26 @@ export function formatCurrency(value) {
   if (Number.isNaN(num)) return String(value);
   return `₹${num % 1 === 0 ? num.toFixed(0) : num.toFixed(2)}`;
 }
+
+export function formatRelativeTime(isoString) {
+  if (!isoString) return '—';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '—';
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (diffSeconds < 60) return 'Just now';
+  const mins = Math.floor(diffSeconds / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+export function getShortUserName(fullName) {
+  if (!fullName) return '';
+  return fullName.split('—')[0].trim();
+}
