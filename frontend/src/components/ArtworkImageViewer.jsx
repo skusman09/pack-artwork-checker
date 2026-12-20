@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ExternalLink,
   Maximize2,
@@ -272,46 +273,48 @@ export function ArtworkImageViewer({
         </div>
       </div>
 
-      {/* Full-screen Lightbox */}
-      {lightboxOpen && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col bg-black/80 p-3 backdrop-blur-sm sm:p-6 animate-fade-in"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${artworkCode} v${versionNumber} full-screen preview`}
-          onClick={() => setLightboxOpen(false)}
-        >
+      {/* Full-screen Lightbox rendered via portal above app shell stacking contexts */}
+      {lightboxOpen &&
+        createPortal(
           <div
-            className="mx-auto flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-popover"
-            onClick={(event) => event.stopPropagation()}
+            className="fixed inset-0 z-[100] flex flex-col bg-black/80 p-3 backdrop-blur-sm sm:p-6 animate-fade-in"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${artworkCode} v${versionNumber} full-screen preview`}
+            onClick={() => setLightboxOpen(false)}
           >
-            <ZoomToolbar
-              panelMode={panelMode}
-              onPanelMode={setPanelMode}
-              zoom={zoom}
-              onZoom={setZoom}
-              imageUrl={imageUrl}
-              isLightbox
-              onCloseLightbox={() => setLightboxOpen(false)}
-            />
-            <div className="min-h-0 flex-1">
-              <ImageCanvas
-                imageUrl={imageUrl}
-                altText={altText}
+            <div
+              className="mx-auto flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-popover"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <ZoomToolbar
                 panelMode={panelMode}
+                onPanelMode={setPanelMode}
                 zoom={zoom}
-                expanded
+                onZoom={setZoom}
+                imageUrl={imageUrl}
+                isLightbox
+                onCloseLightbox={() => setLightboxOpen(false)}
               />
+              <div className="min-h-0 flex-1">
+                <ImageCanvas
+                  imageUrl={imageUrl}
+                  altText={altText}
+                  panelMode={panelMode}
+                  zoom={zoom}
+                  expanded
+                />
+              </div>
+              <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2 text-[11px] text-ink-muted">
+                <span className="font-mono font-medium text-ink">
+                  {artworkCode} · v{versionNumber}
+                </span>
+                <span>Press Esc to close</span>
+              </div>
             </div>
-            <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2 text-[11px] text-ink-muted">
-              <span className="font-mono font-medium text-ink">
-                {artworkCode} · v{versionNumber}
-              </span>
-              <span>Press Esc to close</span>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
