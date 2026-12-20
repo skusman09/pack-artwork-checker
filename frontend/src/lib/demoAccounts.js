@@ -22,14 +22,14 @@ const RAW_DEMO_ACCOUNTS = Object.freeze([
   {
     email: 'design1@packguard.test',
     role: ROLES.DESIGN_LEAD,
-    qualifier: 'Uploader',
+    qualifier: 'Aarav',
     capability: 'Upload · Step 1',
   },
   {
     email: 'design2@packguard.test',
     role: ROLES.DESIGN_LEAD,
-    qualifier: 'Approver',
-    capability: 'Step 1 Approve',
+    qualifier: 'Diya',
+    capability: 'Upload · Step 1',
   },
   {
     email: 'brand@packguard.test',
@@ -62,7 +62,7 @@ export const DEMO_ACCOUNTS = Object.freeze(
     const baseLabel = getRoleLabel(account.role);
     return Object.freeze({
       ...account,
-      label: account.qualifier ? `${baseLabel} (${account.qualifier})` : baseLabel,
+      label: account.qualifier ? `${baseLabel} · ${account.qualifier}` : baseLabel,
       dotClass: getRoleDotClass(account.role),
     });
   }),

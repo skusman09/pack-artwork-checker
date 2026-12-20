@@ -282,6 +282,10 @@ export function LoginPage() {
                     );
                   })}
                 </div>
+
+                <p className="mt-2.5 text-[11px] leading-relaxed text-ink-muted">
+                  Includes two Design Lead accounts to test the Step 1 no-self-approval rule.
+                </p>
               </div>
             )}
           </div>
