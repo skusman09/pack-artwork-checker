@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronDown, LogOut, Moon, Sun } from 'lucide-react';
+import { ChevronDown, Download, LogOut, Moon, Sun } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { getShortUserName } from '../lib/format';
 import {
   ROUTE_KEYS,
@@ -30,6 +31,7 @@ function getUserInitials(fullName) {
 export function AppLayout() {
   const { user, logout } = useAuth();
   const { isDark, setTheme } = useTheme();
+  const { canInstall, promptInstall } = usePwaInstall();
   const location = useLocation();
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
@@ -243,6 +245,21 @@ export function AppLayout() {
                     </div>
 
                     <div className="my-1 h-px bg-line" role="separator" />
+
+                    {canInstall && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={async () => {
+                          setAccountOpen(false);
+                          await promptInstall();
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-surface-muted md:min-h-0"
+                      >
+                        <Download className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
+                        <span>Install App</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

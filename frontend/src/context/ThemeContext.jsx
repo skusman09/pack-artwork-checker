@@ -23,6 +23,10 @@ function applyThemeClass(theme) {
   const isDark = theme === 'dark';
   root.classList.toggle('dark', isDark);
   root.style.colorScheme = isDark ? 'dark' : 'light';
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', isDark ? '#131316' : '#ffffff');
+  }
 }
 
 export function ThemeProvider({ children }) {
