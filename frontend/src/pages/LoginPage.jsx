@@ -1,13 +1,18 @@
 import { useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Check, Loader2, Lock } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, Check, Loader2, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   DEMO_ACCOUNTS,
   DEMO_LOGIN_ENABLED,
   DEMO_LOGIN_PASSWORD,
 } from '../lib/demoAccounts';
-import { ROLE_META, WORKFLOW_STEPS, getRoleDotClass } from '../lib/permissions';
+import {
+  ROLE_META,
+  WORKFLOW_STEPS,
+  getDefaultHomePath,
+  getRoleDotClass,
+} from '../lib/permissions';
 import { BrandMark } from '../components/ui/BrandMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 
@@ -17,7 +22,12 @@ export function LoginPage() {
   const location = useLocation();
   const passwordInputRef = useRef(null);
   const signInButtonRef = useRef(null);
-  const from = location.state?.from?.pathname || '/';
+  const defaultHome = getDefaultHomePath();
+  const requestedPath = location.state?.from?.pathname;
+  const from =
+    requestedPath && requestedPath !== '/' && requestedPath !== '/login'
+      ? requestedPath
+      : defaultHome;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -73,12 +83,24 @@ export function LoginPage() {
 
       {/* Left editorial compliance panel (desktop lg+) */}
       <aside className="hidden border-r border-line bg-surface-muted/45 lg:col-span-6 lg:flex lg:min-h-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:px-10 lg:py-8 xl:col-span-7 xl:px-16 xl:py-10">
-        <div className="flex items-center gap-3">
-          <BrandMark size={36} className="shadow-card" />
-          <div className="leading-tight">
-            <div className="text-base font-semibold tracking-tight text-ink">PackGuard</div>
-            <div className="text-xs text-ink-muted">Pack Artwork Compliance</div>
-          </div>
+        <div className="flex items-center justify-between gap-4">
+          <Link
+            to="/"
+            className="flex items-center gap-3 rounded-md focus-visible:outline-offset-4"
+          >
+            <BrandMark size={36} className="shadow-card" />
+            <div className="leading-tight">
+              <div className="text-base font-semibold tracking-tight text-ink">PackGuard</div>
+              <div className="text-xs text-ink-muted">Pack Artwork Compliance</div>
+            </div>
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted/80 hover:text-ink"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <span>Overview</span>
+          </Link>
         </div>
 
         <div className="my-6 max-w-2xl space-y-6 xl:space-y-7">
@@ -149,8 +171,11 @@ export function LoginPage() {
       <main className="flex min-h-screen flex-col items-center px-4 py-6 sm:px-6 sm:py-8 lg:col-span-6 lg:min-h-0 lg:justify-center lg:overflow-y-auto lg:px-8 lg:py-6 xl:col-span-5 xl:px-10">
         <div className="w-full max-w-[460px] flex-1 flex flex-col justify-center lg:flex-none xl:max-w-[480px]">
           {/* Mobile / Tablet balanced top header row */}
-          <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="mb-6 flex items-center justify-between gap-2 lg:hidden">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 min-w-0 rounded-md focus-visible:outline-offset-4"
+            >
               <BrandMark size={36} className="shadow-card" />
               <div className="min-w-0 leading-tight">
                 <h1 className="truncate text-base font-semibold tracking-tight text-ink">
@@ -160,8 +185,17 @@ export function LoginPage() {
                   Artwork Compliance
                 </p>
               </div>
+            </Link>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                to="/"
+                className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium whitespace-nowrap text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <span>Overview</span>
+              </Link>
+              <ThemeToggle className="shrink-0" />
             </div>
-            <ThemeToggle showLabel className="shrink-0" />
           </div>
 
           <div className="surface-card w-full min-w-0 p-5 sm:p-7 xl:p-8">

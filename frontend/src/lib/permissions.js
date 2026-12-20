@@ -100,7 +100,7 @@ export const ROUTE_KEYS = Object.freeze({
 
 export const ROUTE_PERMISSIONS = Object.freeze({
   [ROUTE_KEYS.QUEUE]: {
-    path: '/',
+    path: '/queue',
     label: 'Review Queue',
     allowedRoles: ALL_ROLES,
   },
@@ -149,7 +149,7 @@ const ACTION_ROLE_SETS = Object.freeze(
 export const NAV_ITEMS = Object.freeze([
   {
     key: ROUTE_KEYS.QUEUE,
-    to: '/',
+    to: '/queue',
     end: true,
     label: 'Review Queue',
     description: 'Compliance queue & approvals',

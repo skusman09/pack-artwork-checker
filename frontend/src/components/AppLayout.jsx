@@ -8,6 +8,7 @@ import { getShortUserName } from '../lib/format';
 import {
   ROUTE_KEYS,
   getAllowedNavItems,
+  getDefaultHomePath,
   getRoleDotClass,
   getRoleLabel,
 } from '../lib/permissions';
@@ -39,6 +40,7 @@ export function AppLayout() {
 
   const navItems = useMemo(() => getAllowedNavItems(user?.role), [user?.role]);
   const hasMultipleNav = navItems.length > 1;
+  const homePath = getDefaultHomePath();
   const displayName = useMemo(() => getShortUserName(user?.full_name), [user?.full_name]);
   const initials = useMemo(() => getUserInitials(user?.full_name), [user?.full_name]);
 
@@ -90,7 +92,7 @@ export function AppLayout() {
             }`}
           >
             <Link
-              to="/"
+              to={homePath}
               aria-label={hasMultipleNav ? 'PackGuard' : undefined}
               className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-offset-4"
             >

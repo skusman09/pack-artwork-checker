@@ -25,6 +25,7 @@ import {
   canExportVersionCsv,
   canRecheckArtwork,
   canUploadArtwork,
+  getDefaultHomePath,
   getRoleLabel,
 } from '../lib/permissions';
 import { ApprovalStepper } from '../components/ApprovalStepper';
@@ -291,7 +292,7 @@ export function ArtworkDetailPage() {
           description={error}
           action={
             <Link
-              to="/"
+              to={getDefaultHomePath()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -320,7 +321,7 @@ export function ArtworkDetailPage() {
       <div className="flex flex-col gap-4 border-b border-line pb-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-2.5">
           <Link
-            to="/"
+            to={getDefaultHomePath()}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

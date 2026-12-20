@@ -7,6 +7,7 @@ import { ToastProvider } from './components/ui/ToastProvider';
 import { AppLayout } from './components/AppLayout';
 import { RoleRoute } from './components/RoleRoute';
 import { ROUTE_KEYS, ROUTE_PERMISSIONS } from './lib/permissions';
+import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { QueuePage } from './pages/QueuePage';
 import { ArtworkDetailPage } from './pages/ArtworkDetailPage';
@@ -73,6 +74,7 @@ export default function App() {
         <AuthProvider>
           <BrowserRouter>
             <Routes>
+              <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route
                 element={
