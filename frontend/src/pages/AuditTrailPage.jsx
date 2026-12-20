@@ -115,7 +115,7 @@ export function AuditTrailPage() {
             type="button"
             onClick={() => runVerify({ notify: true })}
             disabled={verifying}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:opacity-60"
+            className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:opacity-60 sm:min-h-0 sm:w-auto"
           >
             <ShieldCheck className={`h-4 w-4 ${verifying ? 'animate-pulse' : ''}`} />
             {verifying ? 'Verifying…' : 'Verify Chain'}
@@ -184,15 +184,15 @@ export function AuditTrailPage() {
             </div>
 
             {verification.head_hash && (
-              <div className="flex flex-col gap-0.5 rounded-lg border border-black/10 bg-surface/80 px-3 py-2 text-ink dark:border-white/10 lg:max-w-md">
+              <div className="flex min-w-0 max-w-full flex-col gap-0.5 rounded-lg border border-black/10 bg-surface/80 px-3 py-2 text-ink dark:border-white/10 lg:max-w-md">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
                   Head SHA-256
                 </span>
                 <CopyableHash
                   value={verification.head_hash}
                   label="Head SHA-256"
-                  start={14}
-                  end={12}
+                  start={12}
+                  end={10}
                   className="text-[11px] font-medium text-ink tabular-nums"
                 />
               </div>
@@ -214,13 +214,13 @@ export function AuditTrailPage() {
       {/* Filters & Ledger */}
       <div className="surface-card">
         <div className="flex flex-col gap-3 rounded-t-xl border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
             <SelectMenu
               value={entityType}
               onChange={setEntityType}
               options={ENTITY_TYPE_OPTIONS}
               ariaLabel="Filter by entity type"
-              className="w-full sm:w-48"
+              className="w-full sm:w-48 sm:shrink-0"
             />
 
             <input
@@ -229,7 +229,7 @@ export function AuditTrailPage() {
               onChange={(e) => setEntityId(e.target.value)}
               placeholder="Filter by entity_id…"
               aria-label="Filter by entity ID"
-              className="w-full rounded-lg border border-line bg-surface-muted/60 px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-ink-muted transition-colors focus:border-ink focus:bg-surface focus:outline-none sm:w-64"
+              className="min-h-[40px] w-full min-w-0 rounded-lg border border-line bg-surface-muted/60 px-3 py-1.5 font-mono text-xs text-ink placeholder:font-sans placeholder:text-ink-muted transition-colors focus:border-ink focus:bg-surface focus:outline-none sm:min-h-0 sm:max-w-xs"
             />
           </div>
 
@@ -237,7 +237,7 @@ export function AuditTrailPage() {
             type="button"
             onClick={loadLogs}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50 sm:self-auto"
+            className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50 sm:min-h-0 sm:w-auto"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -246,14 +246,14 @@ export function AuditTrailPage() {
 
         {loading ? (
           <>
-            <div className="hidden md:block">
+            <div className="hidden lg:block">
               <table className="min-w-full divide-y divide-line">
                 <tbody>
                   <SkeletonTableRows rows={6} columns={6} />
                 </tbody>
               </table>
             </div>
-            <div className="divide-y divide-line md:hidden">
+            <div className="divide-y divide-line lg:hidden">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div key={idx} className="space-y-2 p-4">
                   <Skeleton className="h-4 w-36" />
@@ -270,8 +270,8 @@ export function AuditTrailPage() {
           />
         ) : (
           <>
-            {/* Desktop Table (md+) */}
-            <div className="hidden overflow-x-auto rounded-b-xl md:block">
+            {/* Desktop Table (lg+) */}
+            <div className="hidden overflow-x-auto rounded-b-xl lg:block">
               <table className="min-w-full divide-y divide-line text-xs">
                 <thead className="bg-surface-muted/50 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   <tr>
@@ -369,8 +369,8 @@ export function AuditTrailPage() {
               </table>
             </div>
 
-            {/* Mobile Stacked Cards (< md) */}
-            <div className="divide-y divide-line overflow-hidden rounded-b-xl md:hidden">
+            {/* Mobile & Tablet Stacked Cards (< lg) */}
+            <div className="divide-y divide-line overflow-hidden rounded-b-xl lg:hidden">
               {logs.map((entry) => {
                 const isExpanded = expandedId === entry.id;
                 return (
@@ -387,7 +387,7 @@ export function AuditTrailPage() {
                       <button
                         type="button"
                         onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] font-medium text-ink-secondary hover:bg-surface-muted"
+                        className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-md border border-line px-2.5 py-1 text-[11px] font-medium text-ink-secondary hover:bg-surface-muted"
                       >
                         {isExpanded ? 'Hide JSON' : 'JSON'}
                         {isExpanded ? (
@@ -410,7 +410,16 @@ export function AuditTrailPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-2 text-[11px] text-ink-secondary">
-                      <span>{entry.entity_type}</span>
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <span>{entry.entity_type}</span>
+                        <CopyableHash
+                          value={entry.entity_id}
+                          label="Entity ID"
+                          start={6}
+                          end={4}
+                          className="text-[11px] text-ink-muted"
+                        />
+                      </span>
                       <CopyableHash
                         value={entry.entry_hash}
                         label="Entry hash"

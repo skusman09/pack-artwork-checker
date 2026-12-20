@@ -140,7 +140,7 @@ export function ApprovalStepper({
       className="surface-card p-4 sm:p-5"
     >
       {/* Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
             Approval Pipeline
@@ -150,7 +150,7 @@ export function ApprovalStepper({
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-ink-secondary tabular-nums">
             {stepStates.progressLabel}
           </span>
@@ -158,8 +158,8 @@ export function ApprovalStepper({
         </div>
       </div>
 
-      {/* Desktop connected horizontal stepper (md+) */}
-      <ol className="hidden md:grid md:grid-cols-5">
+      {/* Desktop connected horizontal stepper (lg+) */}
+      <ol className="hidden lg:grid lg:grid-cols-5">
         {stepStates.items.map((item, idx) => {
           const isFirst = idx === 0;
           const isLast = idx === stepStates.items.length - 1;
@@ -218,8 +218,8 @@ export function ApprovalStepper({
         })}
       </ol>
 
-      {/* Mobile connected vertical timeline (< md) */}
-      <ol className="md:hidden">
+      {/* Mobile & Tablet connected vertical timeline (< lg) */}
+      <ol className="lg:hidden">
         {stepStates.items.map((item, idx) => {
           const isLast = idx === stepStates.items.length - 1;
           const lineCompleted = item.state === 'approved';

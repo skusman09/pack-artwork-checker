@@ -69,7 +69,7 @@ export function AppLayout() {
   }, [mobileMenuOpen, accountOpen]);
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-canvas text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {/* Left: Brand | Hairline Divider | Inline Primary Nav */}
@@ -184,13 +184,13 @@ export function AppLayout() {
 
           {/* Mobile controls */}
           <div className="flex shrink-0 items-center gap-2 md:hidden">
-            <ThemeToggle />
+            <ThemeToggle className="h-10 w-10" />
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
             >
               {mobileMenuOpen ? (
                 <X className="h-4 w-4" />
@@ -212,7 +212,7 @@ export function AppLayout() {
                   end={item.end}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    `flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                       isActive
                         ? 'bg-surface-muted text-ink'
                         : 'text-ink-secondary hover:bg-surface-muted/60 hover:text-ink'
@@ -247,7 +247,7 @@ export function AppLayout() {
                     setMobileMenuOpen(false);
                     logout();
                   }}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-surface px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/70 dark:text-rose-400 dark:hover:bg-rose-950/45 dark:hover:text-rose-300"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-surface px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/70 dark:text-rose-400 dark:hover:bg-rose-950/45 dark:hover:text-rose-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>

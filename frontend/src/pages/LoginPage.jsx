@@ -65,8 +65,9 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-canvas text-ink lg:grid lg:h-dvh lg:grid-cols-12 lg:overflow-hidden">
-      <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-5">
+    <div className="relative min-h-screen overflow-x-clip bg-canvas text-ink lg:grid lg:h-dvh lg:grid-cols-12 lg:overflow-hidden">
+      {/* Desktop theme toggle */}
+      <div className="hidden lg:block lg:absolute lg:right-6 lg:top-5 lg:z-10">
         <ThemeToggle showLabel />
       </div>
 
@@ -147,25 +148,32 @@ export function LoginPage() {
       </aside>
 
       {/* Right sign-in panel */}
-      <main className="flex min-h-screen flex-col items-center justify-center px-4 py-12 sm:px-6 lg:col-span-6 lg:min-h-0 lg:overflow-y-auto lg:px-8 lg:py-6 xl:col-span-5 xl:px-10">
-        <div className="w-full max-w-[460px] xl:max-w-[480px]">
-          {/* Mobile brand header */}
-          <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-fg shadow-card">
-              <ShieldCheck className="h-5 w-5" />
+      <main className="flex min-h-screen flex-col items-center px-4 py-6 sm:px-6 sm:py-8 lg:col-span-6 lg:min-h-0 lg:justify-center lg:overflow-y-auto lg:px-8 lg:py-6 xl:col-span-5 xl:px-10">
+        <div className="w-full max-w-[460px] flex-1 flex flex-col justify-center lg:flex-none xl:max-w-[480px]">
+          {/* Mobile / Tablet balanced top header row */}
+          <div className="mb-6 flex items-center justify-between gap-3 lg:hidden">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-card">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 leading-tight">
+                <h1 className="truncate text-base font-semibold tracking-tight text-ink">
+                  PackGuard
+                </h1>
+                <p className="truncate text-[11px] text-ink-muted">
+                  Artwork Compliance
+                </p>
+              </div>
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-ink">PackGuard</h1>
-            <p className="mt-1 text-sm text-ink-secondary">
-              Pack Artwork Compliance &amp; Version Approval
-            </p>
+            <ThemeToggle showLabel className="shrink-0" />
           </div>
 
-          <div className="surface-card p-6 sm:p-7 xl:p-8">
-            <div className="mb-5 hidden lg:block">
-              <h2 className="text-xl font-semibold tracking-tight text-ink">
+          <div className="surface-card p-5 sm:p-7 xl:p-8">
+            <div className="mb-4 lg:mb-5">
+              <h2 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
                 Sign in to workspace
               </h2>
-              <p className="mt-1 text-sm text-ink-secondary">
+              <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
                 Use your reviewer credentials to access your approval queue.
               </p>
             </div>
@@ -234,7 +242,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting && !activeDemoEmail ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -247,7 +255,7 @@ export function LoginPage() {
 
             {DEMO_LOGIN_ENABLED && (
               <div className="mt-5 border-t border-line pt-4 xl:mt-6 xl:pt-5">
-                <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                     Demo Reviewer Accounts
                   </span>
@@ -256,7 +264,7 @@ export function LoginPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2">
                   {DEMO_ACCOUNTS.map((account) => {
                     const isActive = activeDemoEmail === account.email;
                     return (
@@ -266,7 +274,7 @@ export function LoginPage() {
                         disabled={submitting}
                         onClick={() => handleDemoSelect(account)}
                         title={account.email}
-                        className={`group flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed xl:py-2.5 ${
+                        className={`group flex min-h-[44px] items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:cursor-not-allowed sm:items-start sm:py-2 xl:py-2.5 ${
                           isActive
                             ? 'border-ink bg-surface-muted'
                             : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/70 disabled:opacity-50'

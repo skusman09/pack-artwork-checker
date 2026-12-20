@@ -99,7 +99,7 @@ export function SelectMenu({
         aria-label={ariaLabel}
         onClick={() => (open ? closeMenu() : openMenu(selectedIndex))}
         onKeyDown={handleTriggerKeyDown}
-        className={`flex w-full items-center justify-between gap-2 rounded-lg border bg-surface px-3 py-1.5 text-left text-xs font-medium text-ink transition-colors hover:border-line-strong focus:outline-none focus:ring-2 focus:ring-ink/10 ${
+        className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg border bg-surface px-3 py-1.5 text-left text-xs font-medium text-ink transition-colors hover:border-line-strong focus:outline-none focus:ring-2 focus:ring-ink/10 sm:min-h-0 ${
           open ? 'border-ink' : 'border-line'
         }`}
       >
@@ -116,7 +116,7 @@ export function SelectMenu({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute left-0 z-40 mt-1.5 w-full min-w-[190px] overflow-hidden rounded-xl border border-line bg-surface-elevated p-1 shadow-popover animate-fade-in"
+          className="absolute inset-x-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-line bg-surface-elevated p-1 shadow-popover animate-fade-in sm:right-auto sm:w-full sm:min-w-[190px]"
         >
           {options.map((option, idx) => {
             const isSelected = option.value === value;
@@ -129,7 +129,7 @@ export function SelectMenu({
                 onMouseEnter={() => setActiveIndex(idx)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => commitSelection(option)}
-                className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors ${
+                className={`flex min-h-[38px] cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors sm:min-h-0 ${
                   isHighlighted
                     ? 'bg-surface-muted text-ink'
                     : isSelected

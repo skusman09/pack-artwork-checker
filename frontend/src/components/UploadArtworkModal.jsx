@@ -183,14 +183,14 @@ export function UploadArtworkModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px] animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="upload-modal-title"
       onClick={() => !submitting && onClose()}
     >
       <div
-        className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-2xl border border-line bg-surface shadow-popover sm:rounded-xl"
+        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-xl border border-line bg-surface shadow-popover"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-surface px-5 py-4 sm:px-6">
@@ -364,11 +364,11 @@ export function UploadArtworkModal({
 
               {previewUrl ? (
                 <div className="space-y-2.5">
-                  <div className="mx-auto inline-block overflow-hidden rounded-lg border border-line bg-white p-1">
+                  <div className="mx-auto inline-block max-w-full overflow-hidden rounded-lg border border-line bg-white p-1">
                     <img
                       src={previewUrl}
                       alt="Artwork upload preview"
-                      className="max-h-44 w-auto rounded object-contain"
+                      className="max-h-40 w-auto max-w-full rounded object-contain sm:max-h-44"
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs">
@@ -416,14 +416,14 @@ export function UploadArtworkModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+              className="min-h-[40px] rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50 sm:min-h-0"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || !file}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

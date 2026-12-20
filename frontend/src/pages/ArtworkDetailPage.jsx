@@ -318,7 +318,7 @@ export function ArtworkDetailPage() {
     <div className="space-y-5">
       {/* Top Header */}
       <div className="flex flex-col gap-4 border-b border-line pb-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-2.5">
+        <div className="min-w-0 space-y-2.5">
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary transition-colors hover:text-ink"
@@ -327,11 +327,11 @@ export function ArtworkDetailPage() {
             Back to Review Queue
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-sm font-bold text-accent-fg">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 font-mono text-sm font-bold text-accent-fg">
               {artwork.artwork_code}
             </span>
-            <h1 className="text-xl font-semibold tracking-tight text-ink">
+            <h1 className="min-w-0 break-words text-lg font-semibold tracking-tight text-ink sm:text-xl">
               {artwork.product?.product_name || artwork.title}
             </h1>
             {artwork.product && (
@@ -380,7 +380,7 @@ export function ArtworkDetailPage() {
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover"
+            className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 self-start rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover sm:min-h-0 sm:w-auto"
           >
             <Upload className="h-4 w-4" />
             Upload Revision (v{nextVersionNumber})
@@ -410,7 +410,7 @@ export function ArtworkDetailPage() {
       {/* Split-View Compliance Inspector */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Sticky Interactive Artwork Viewer */}
-        <div className="lg:col-span-6 lg:sticky lg:top-[76px] lg:self-start">
+        <div className="min-w-0 lg:col-span-6 lg:sticky lg:top-[76px] lg:self-start">
           <ArtworkImageViewer
             imageUrl={imageUrl}
             artworkCode={artwork.artwork_code}
@@ -422,7 +422,7 @@ export function ArtworkDetailPage() {
         </div>
 
         {/* Right: Decision + Findings + History */}
-        <div className="space-y-4 lg:col-span-6">
+        <div className="min-w-0 space-y-4 lg:col-span-6">
           {/* Reviewer Decision Card */}
           <section className="surface-card space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -520,9 +520,9 @@ export function ArtworkDetailPage() {
                       type="button"
                       onClick={handleApprove}
                       disabled={acting}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-card transition-colors hover:bg-emerald-800 disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                      className="inline-flex min-h-[42px] w-full flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-card transition-colors hover:bg-emerald-800 disabled:opacity-60 sm:min-h-[40px] sm:w-auto dark:bg-emerald-600 dark:hover:bg-emerald-500"
                     >
-                      <CheckCircle2 className="h-4 w-4" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
                       Approve Step {selectedVersion.current_step_index} (
                       {getRoleLabel(selectedVersion.waiting_on_role)})
                     </button>
@@ -530,9 +530,9 @@ export function ArtworkDetailPage() {
                       type="button"
                       onClick={() => setShowRejectBox((prev) => !prev)}
                       disabled={acting}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-surface px-4 py-2 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-surface px-4 py-2 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60 sm:min-h-[40px] sm:w-auto dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
                     >
-                      <XCircle className="h-4 w-4" />
+                      <XCircle className="h-4 w-4 shrink-0" />
                       Reject
                     </button>
                   </div>
@@ -613,10 +613,10 @@ export function ArtworkDetailPage() {
                       type="button"
                       onClick={handleRecheck}
                       disabled={rechecking}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60 sm:min-h-0"
                     >
                       <RefreshCw
-                        className={`h-3.5 w-3.5 text-ink-secondary ${rechecking ? 'animate-spin' : ''}`}
+                        className={`h-3.5 w-3.5 shrink-0 text-ink-secondary ${rechecking ? 'animate-spin' : ''}`}
                       />
                       {rechecking ? 'Checking…' : 'Re-run Check'}
                     </button>
@@ -626,9 +626,9 @@ export function ArtworkDetailPage() {
                       type="button"
                       onClick={handleExportVersionCsv}
                       disabled={exportingCsv}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60 sm:min-h-0"
                     >
-                      <Download className="h-3.5 w-3.5 text-ink-secondary" />
+                      <Download className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
                       {exportingCsv ? 'Exporting…' : 'Version CSV'}
                     </button>
                   )}
@@ -718,19 +718,19 @@ export function ArtworkDetailPage() {
                           Rule {f.rule_id}
                         </span>
                         <SeverityPill severity={f.severity} />
-                        <span className="inline-flex rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                        <span className="inline-flex max-w-full break-all rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
                           {f.error_type}
                         </span>
                         <span className="inline-flex rounded border border-line bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
                           {f.panel}
                         </span>
                         {f.location_hint && (
-                          <span className="text-[11px] text-ink-muted">
+                          <span className="break-words text-[11px] text-ink-muted">
                             · {f.location_hint}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs leading-relaxed text-ink">{f.detail}</p>
+                      <p className="break-words text-xs leading-relaxed text-ink">{f.detail}</p>
                     </article>
                   );
                 })}

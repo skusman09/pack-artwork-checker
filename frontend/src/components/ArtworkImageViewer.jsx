@@ -88,9 +88,9 @@ function ZoomToolbar({
   onCloseLightbox,
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+    <div className="flex flex-col gap-2 border-b border-line bg-surface px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
       {/* Panel selector */}
-      <div className="inline-flex items-center rounded-lg border border-line bg-surface-muted p-0.5">
+      <div className="inline-flex w-fit max-w-full items-center rounded-lg border border-line bg-surface-muted p-0.5">
         {PANEL_MODES.map((mode) => {
           const active = panelMode === mode.id;
           return (
@@ -98,7 +98,7 @@ function ZoomToolbar({
               key={mode.id}
               type="button"
               onClick={() => onPanelMode(mode.id)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`min-h-[34px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-0 ${
                 active
                   ? 'bg-surface text-ink shadow-card'
                   : 'text-ink-secondary hover:text-ink'
@@ -112,12 +112,12 @@ function ZoomToolbar({
 
       {/* Zoom controls */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="inline-flex items-center rounded-lg border border-line bg-surface-muted p-0.5">
+        <div className="inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-line bg-surface-muted p-0.5">
           <button
             type="button"
             onClick={() => onZoom(stepZoom(zoom, 'out'))}
             disabled={zoom === 'FIT'}
-            className="rounded-md p-1 text-ink-secondary transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
+            className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-md p-1 text-ink-secondary transition-colors hover:bg-surface hover:text-ink disabled:opacity-40 sm:min-h-0 sm:min-w-0"
             aria-label="Zoom out"
             title="Zoom out"
           >
@@ -131,7 +131,7 @@ function ZoomToolbar({
                 key={String(preset)}
                 type="button"
                 onClick={() => onZoom(preset)}
-                className={`rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                className={`min-h-[32px] shrink-0 rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors sm:min-h-0 ${
                   active
                     ? 'bg-accent text-accent-fg'
                     : 'text-ink-secondary hover:bg-surface hover:text-ink'
@@ -146,7 +146,7 @@ function ZoomToolbar({
             type="button"
             onClick={() => onZoom(stepZoom(zoom, 'in'))}
             disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-            className="rounded-md p-1 text-ink-secondary transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
+            className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-md p-1 text-ink-secondary transition-colors hover:bg-surface hover:text-ink disabled:opacity-40 sm:min-h-0 sm:min-w-0"
             aria-label="Zoom in"
             title="Zoom in"
           >
@@ -159,7 +159,7 @@ function ZoomToolbar({
             <button
               type="button"
               onClick={onOpenLightbox}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink sm:h-7 sm:w-7"
               title="Open full-screen lightbox"
               aria-label="Open full-screen lightbox"
             >
@@ -169,7 +169,7 @@ function ZoomToolbar({
               href={imageUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink sm:h-7 sm:w-7"
               title="Open original image in new tab"
               aria-label="Open original image in new tab"
             >
@@ -182,7 +182,7 @@ function ZoomToolbar({
           <button
             type="button"
             onClick={onCloseLightbox}
-            className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink sm:min-h-0"
             aria-label="Close full-screen preview"
           >
             <X className="h-3.5 w-3.5" />
@@ -245,23 +245,23 @@ export function ArtworkImageViewer({
         />
 
         {/* Compact metadata strip */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-surface-muted/45 px-4 py-2.5 text-[11px] text-ink-secondary">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-surface-muted/45 px-3 py-2.5 text-[11px] text-ink-secondary sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink tabular-nums">
               v{versionNumber}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <User className="h-3 w-3 text-ink-muted" />
-              <span className="font-medium text-ink">{uploadedByName}</span>
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <User className="h-3 w-3 shrink-0 text-ink-muted" />
+              <span className="truncate font-medium text-ink">{uploadedByName}</span>
             </span>
           </div>
 
-          <span className="tabular-nums text-ink-muted">
+          <span className="shrink-0 tabular-nums text-ink-muted">
             {formatTimestamp(createdAt)}
           </span>
 
-          <div className="flex items-center gap-1">
-            <span className="text-ink-muted">SHA-256:</span>
+          <div className="flex min-w-0 max-w-full items-center gap-1">
+            <span className="shrink-0 text-ink-muted">SHA-256:</span>
             <CopyableHash
               value={fileSha256}
               label="SHA-256 checksum"
@@ -277,14 +277,14 @@ export function ArtworkImageViewer({
       {lightboxOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex flex-col bg-black/80 p-3 backdrop-blur-sm sm:p-6 animate-fade-in"
+            className="fixed inset-0 z-[100] flex flex-col bg-black/80 p-2 backdrop-blur-sm sm:p-6 animate-fade-in"
             role="dialog"
             aria-modal="true"
             aria-label={`${artworkCode} v${versionNumber} full-screen preview`}
             onClick={() => setLightboxOpen(false)}
           >
             <div
-              className="mx-auto flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-popover"
+              className="mx-auto flex h-full max-h-[100dvh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-popover"
               onClick={(event) => event.stopPropagation()}
             >
               <ZoomToolbar

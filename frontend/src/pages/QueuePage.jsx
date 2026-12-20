@@ -162,15 +162,15 @@ export function QueuePage() {
         </div>
 
         {(canExportCsv || canUpload) && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             {canExportCsv && (
               <button
                 type="button"
                 onClick={handleExportCsv}
                 disabled={exporting}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60"
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-muted disabled:opacity-60 sm:min-h-0 sm:w-auto"
               >
-                <Download className="h-4 w-4 text-ink-secondary" />
+                <Download className="h-4 w-4 shrink-0 text-ink-secondary" />
                 {exporting ? 'Exporting…' : 'Export Consolidated CSV'}
               </button>
             )}
@@ -178,9 +178,9 @@ export function QueuePage() {
               <button
                 type="button"
                 onClick={() => setUploadOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover"
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover sm:min-h-0 sm:w-auto"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-4 w-4 shrink-0" />
                 Upload Artwork
               </button>
             )}
@@ -190,7 +190,12 @@ export function QueuePage() {
 
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <KpiCard label="Total" value={kpis.total} loading={loading} />
+        <KpiCard
+          label="Total"
+          value={kpis.total}
+          loading={loading}
+          className="col-span-2 sm:col-span-1"
+        />
         <KpiCard
           label="Action Required"
           value={kpis.myTurn}
@@ -225,7 +230,11 @@ export function QueuePage() {
       {/* Filter bar + Table */}
       <div className="surface-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Queue filters">
+          <div
+            className="-mx-4 flex flex-nowrap items-center gap-1 overflow-x-auto px-4 pb-0.5 lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0"
+            role="tablist"
+            aria-label="Queue filters"
+          >
             {FILTER_TABS.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -235,7 +244,7 @@ export function QueuePage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors min-h-[36px] lg:min-h-0 ${
                     active
                       ? 'bg-accent text-accent-fg'
                       : 'text-ink-secondary hover:bg-surface-muted hover:text-ink'
@@ -259,7 +268,7 @@ export function QueuePage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="relative flex-1 lg:w-64">
+            <div className="relative min-w-0 flex-1 lg:w-64">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
               <input
                 type="text"
@@ -267,14 +276,14 @@ export function QueuePage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search code or product…"
                 aria-label="Search artworks"
-                className="w-full rounded-lg border border-line bg-surface-muted/60 py-1.5 pl-8 pr-3 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-ink/10"
+                className="min-h-[40px] w-full rounded-lg border border-line bg-surface-muted/60 py-1.5 pl-8 pr-3 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:bg-surface focus:outline-none focus:ring-2 focus:ring-ink/10 lg:min-h-0"
               />
             </div>
             <button
               type="button"
               onClick={loadData}
               disabled={loading}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink disabled:opacity-50 lg:h-8 lg:w-8"
               title="Refresh queue"
               aria-label="Refresh queue"
             >
@@ -285,7 +294,7 @@ export function QueuePage() {
 
         {loading ? (
           <>
-            <div className="hidden md:block">
+            <div className="hidden lg:block">
               <table className="min-w-full divide-y divide-line">
                 <thead className="bg-surface-muted/50 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   <tr>
@@ -303,7 +312,7 @@ export function QueuePage() {
                 </tbody>
               </table>
             </div>
-            <div className="divide-y divide-line md:hidden">
+            <div className="divide-y divide-line lg:hidden">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div key={idx} className="space-y-2.5 p-4">
                   <Skeleton className="h-4 w-44" />
@@ -342,8 +351,8 @@ export function QueuePage() {
           />
         ) : (
           <>
-            {/* Desktop Table (md+) */}
-            <div className="hidden overflow-x-auto md:block">
+            {/* Desktop Table (lg+) */}
+            <div className="hidden overflow-x-auto lg:block">
               <table className="min-w-full divide-y divide-line text-sm">
                 <thead className="bg-surface-muted/50 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   <tr>
@@ -442,8 +451,8 @@ export function QueuePage() {
               </table>
             </div>
 
-            {/* Mobile Stacked Cards (< md) */}
-            <div className="divide-y divide-line md:hidden">
+            {/* Mobile & Tablet Stacked Cards (< lg) */}
+            <div className="divide-y divide-line lg:hidden">
               {filteredRows.map((row) => {
                 const waiting = resolveWaitingInfo(row);
                 const href = `/artworks/${encodeURIComponent(row.artwork_code)}`;
@@ -520,7 +529,7 @@ export function QueuePage() {
   );
 }
 
-function KpiCard({ label, value, loading = false, tone = 'default' }) {
+function KpiCard({ label, value, loading = false, tone = 'default', className = '' }) {
   const valueTone =
     tone === 'emerald'
       ? 'text-emerald-700 dark:text-emerald-400'
@@ -531,7 +540,7 @@ function KpiCard({ label, value, loading = false, tone = 'default' }) {
           : 'text-ink';
 
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3 text-left">
+    <div className={`rounded-xl border border-line bg-surface px-4 py-3 text-left ${className}`}>
       <div className="truncate text-xs font-medium text-ink-secondary">{label}</div>
       {loading ? (
         <Skeleton className="mt-2 h-7 w-12" />
