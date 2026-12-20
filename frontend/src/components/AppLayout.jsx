@@ -171,7 +171,7 @@ export function AppLayout() {
                         setAccountOpen(false);
                         logout();
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/45 dark:hover:text-rose-300"
                     >
                       <LogOut className="h-3.5 w-3.5 shrink-0" />
                       <span>Sign Out</span>
@@ -247,7 +247,7 @@ export function AppLayout() {
                     setMobileMenuOpen(false);
                     logout();
                   }}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:bg-surface-muted hover:text-ink"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-surface px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/70 dark:text-rose-400 dark:hover:bg-rose-950/45 dark:hover:text-rose-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>
