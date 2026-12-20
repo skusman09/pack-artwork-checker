@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, Loader2, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   DEMO_ACCOUNTS,
@@ -15,6 +15,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const passwordInputRef = useRef(null);
+  const signInButtonRef = useRef(null);
   const from = location.state?.from?.pathname || '/';
 
   const [email, setEmail] = useState('');
@@ -22,46 +23,44 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [hint, setHint] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [activeDemoEmail, setActiveDemoEmail] = useState(null);
+  const [selectedDemoEmail, setSelectedDemoEmail] = useState(null);
 
   if (user) {
     return <Navigate to={from} replace />;
   }
 
-  async function executeLogin(targetEmail, targetPassword, demoEmail = null) {
+  async function handleSubmit(e) {
+    e.preventDefault();
     setError('');
     setHint('');
     setSubmitting(true);
-    setActiveDemoEmail(demoEmail);
     try {
-      await login(targetEmail.trim(), targetPassword);
+      await login(email.trim(), password);
       navigate(from, { replace: true });
     } catch (err) {
       setError(err?.message || 'Unable to sign in. Please verify your email and password.');
     } finally {
       setSubmitting(false);
-      setActiveDemoEmail(null);
     }
-  }
-
-  function handleSubmit(e) {
-    e.preventDefault();
-    executeLogin(email, password, null);
   }
 
   function handleDemoSelect(account) {
     if (submitting) return;
     setError('');
     setEmail(account.email);
+    setSelectedDemoEmail(account.email);
 
     if (!DEMO_LOGIN_PASSWORD) {
-      setHint('Email filled. Enter the demo password to sign in.');
+      setPassword('');
+      setHint(`${account.label} email filled. Enter the demo password and click Sign In.`);
       passwordInputRef.current?.focus();
       return;
     }
 
     setPassword(DEMO_LOGIN_PASSWORD);
-    executeLogin(account.email, DEMO_LOGIN_PASSWORD, account.email);
+    setHint(`${account.label} selected. Click Sign In to continue.`);
+    signInButtonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    signInButtonRef.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -212,7 +211,11 @@ export function LoginPage() {
                   autoComplete="email"
                   disabled={submitting}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setSelectedDemoEmail(null);
+                    if (hint) setHint('');
+                  }}
                   placeholder="reviewer@company.com"
                   className="mt-1.5 block w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-60"
                 />
@@ -240,16 +243,17 @@ export function LoginPage() {
               </div>
 
               <button
+                ref={signInButtonRef}
                 type="submit"
                 disabled={submitting}
                 className="mt-1 flex box-border min-h-[42px] w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg shadow-card transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {submitting && !activeDemoEmail ? (
+                {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <Lock className="h-4 w-4" />
                 )}
-                {submitting && !activeDemoEmail ? 'Signing in…' : 'Sign In'}
+                {submitting ? 'Signing in…' : 'Sign In'}
               </button>
             </form>
 
@@ -260,24 +264,25 @@ export function LoginPage() {
                     Demo Reviewer Accounts
                   </span>
                   <span className="text-[11px] text-ink-muted">
-                    {DEMO_LOGIN_PASSWORD ? 'Click to sign in' : 'Click to fill email'}
+                    {DEMO_LOGIN_PASSWORD ? 'Click to fill credentials' : 'Click to fill email'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2">
                   {DEMO_ACCOUNTS.map((account) => {
-                    const isActive = activeDemoEmail === account.email;
+                    const isSelected = selectedDemoEmail === account.email;
                     return (
                       <button
                         key={account.email}
                         type="button"
+                        aria-pressed={isSelected}
                         disabled={submitting}
                         onClick={() => handleDemoSelect(account)}
                         title={account.email}
-                        className={`group flex box-border min-h-[44px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:cursor-not-allowed sm:items-start sm:py-2 xl:py-2.5 ${
-                          isActive
+                        className={`group flex box-border min-h-[44px] w-full min-w-0 items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:items-start sm:py-2 xl:py-2.5 ${
+                          isSelected
                             ? 'border-ink bg-surface-muted'
-                            : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/70 disabled:opacity-50'
+                            : 'border-line bg-surface hover:border-line-strong hover:bg-surface-muted/70'
                         }`}
                       >
                         <div className="min-w-0">
@@ -294,8 +299,11 @@ export function LoginPage() {
                             {account.capability}
                           </div>
                         </div>
-                        {isActive && (
-                          <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-ink-secondary" />
+                        {isSelected && (
+                          <Check
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink"
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                     );
