@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronDown, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getShortUserName } from '../lib/format';
 import {
@@ -22,7 +22,6 @@ function getUserInitials(fullName) {
 export function AppLayout() {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
   const accountTriggerRef = useRef(null);
@@ -31,9 +30,8 @@ export function AppLayout() {
   const displayName = useMemo(() => getShortUserName(user?.full_name), [user?.full_name]);
   const initials = useMemo(() => getUserInitials(user?.full_name), [user?.full_name]);
 
-  // Close menus on navigation.
+  // Close account popover on navigation.
   useEffect(() => {
-    setMobileMenuOpen(false);
     setAccountOpen(false);
   }, [location.pathname]);
 
@@ -50,29 +48,24 @@ export function AppLayout() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [accountOpen]);
 
-  // Close open menus on Escape.
+  // Close account popover on Escape.
   useEffect(() => {
-    if (!mobileMenuOpen && !accountOpen) return undefined;
+    if (!accountOpen) return undefined;
 
     const handleKeyDown = (event) => {
       if (event.key !== 'Escape') return;
-      if (accountOpen) {
-        setAccountOpen(false);
-        accountTriggerRef.current?.focus();
-      }
-      if (mobileMenuOpen) {
-        setMobileMenuOpen(false);
-      }
+      setAccountOpen(false);
+      accountTriggerRef.current?.focus();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen, accountOpen]);
+  }, [accountOpen]);
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-canvas text-ink">
       <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          {/* Left: Brand | Hairline Divider | Inline Primary Nav */}
+          {/* Left: Brand | Hairline Divider | Inline Primary Nav (desktop) */}
           <div className="flex min-w-0 items-center gap-4">
             <Link
               to="/"
@@ -108,9 +101,9 @@ export function AppLayout() {
             </nav>
           </div>
 
-          {/* Right: Theme Toggle + Account Menu (desktop) */}
-          <div className="hidden shrink-0 items-center gap-2.5 md:flex">
-            <ThemeToggle />
+          {/* Right: Unified Theme Toggle + Account Menu (mobile & desktop) */}
+          <div className="flex shrink-0 items-center gap-2 md:gap-2.5">
+            <ThemeToggle className="h-10 w-10 md:h-9 md:w-9" />
 
             {user && (
               <div ref={accountRef} className="relative">
@@ -121,20 +114,20 @@ export function AppLayout() {
                   aria-expanded={accountOpen}
                   aria-label="Account menu"
                   onClick={() => setAccountOpen((prev) => !prev)}
-                  className={`inline-flex h-9 items-center gap-2 rounded-lg px-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 ${
+                  className={`inline-flex h-10 items-center gap-1.5 rounded-lg px-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 md:h-9 md:gap-2 ${
                     accountOpen
                       ? 'bg-surface-muted text-ink'
                       : 'bg-transparent text-ink hover:bg-surface-muted/70'
                   }`}
                 >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink/10 text-[11px] font-semibold text-ink">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink/10 text-[11px] font-semibold text-ink md:h-6 md:w-6">
                     {initials}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-ink">
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${getRoleDotClass(user.role)}`}
-                      aria-hidden="true"
-                    />
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full md:h-1.5 md:w-1.5 ${getRoleDotClass(user.role)}`}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden whitespace-nowrap text-sm font-medium text-ink md:inline">
                     {getRoleLabel(user.role)}
                   </span>
                   <ChevronDown
@@ -148,7 +141,7 @@ export function AppLayout() {
                   <div
                     role="menu"
                     aria-label="Account options"
-                    className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-xl border border-line bg-surface-elevated p-1.5 shadow-popover animate-fade-in"
+                    className="absolute right-0 z-50 mt-2 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line-strong bg-surface-elevated p-1.5 shadow-2xl ring-1 ring-black/10 dark:ring-white/15 animate-fade-in"
                   >
                     <div className="px-3 py-2">
                       <div className="truncate text-sm font-semibold text-ink">
@@ -159,6 +152,9 @@ export function AppLayout() {
                         title={user.email}
                       >
                         {user.email}
+                      </div>
+                      <div className="mt-2 md:hidden">
+                        <RolePill role={user.role} showDot />
                       </div>
                     </div>
 
@@ -171,7 +167,7 @@ export function AppLayout() {
                         setAccountOpen(false);
                         logout();
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/45 dark:hover:text-rose-300"
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 md:min-h-0 dark:text-rose-400 dark:hover:bg-rose-950/45 dark:hover:text-rose-300"
                     >
                       <LogOut className="h-3.5 w-3.5 shrink-0" />
                       <span>Sign Out</span>
@@ -181,91 +177,33 @@ export function AppLayout() {
               </div>
             )}
           </div>
-
-          {/* Mobile controls */}
-          <div className="flex shrink-0 items-center gap-2 md:hidden">
-            <ThemeToggle className="h-10 w-10" />
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-expanded={mobileMenuOpen}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
-            >
-              {mobileMenuOpen ? (
-                <X className="h-4 w-4" />
-              ) : (
-                <Menu className="h-4 w-4" />
-              )}
-            </button>
-          </div>
         </div>
 
-        {/* Mobile overlay dropdown menu (never shifts page content) */}
-        {mobileMenuOpen && (
-          <div className="absolute inset-x-0 top-full z-40 border-b border-line bg-surface px-4 py-3 shadow-2xl md:hidden animate-fade-in">
-            <nav className="space-y-1" aria-label="Mobile primary">
-              {navItems.map((item) => (
-                <NavLink
-                  key={item.key}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-surface-muted text-ink'
-                        : 'text-ink-secondary hover:bg-surface-muted/60 hover:text-ink'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-            </nav>
-
-            {user && (
-              <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
-                <div className="flex items-start justify-between gap-3 px-1">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink/10 text-xs font-semibold text-ink">
-                      {initials}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-ink">
-                        {displayName}
-                      </div>
-                      <div className="truncate text-[11px] text-ink-muted">{user.email}</div>
-                    </div>
-                  </div>
-                  <RolePill role={user.role} showDot className="shrink-0" />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    logout();
-                  }}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-surface px-3 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/70 dark:text-rose-400 dark:hover:bg-rose-950/45 dark:hover:text-rose-300"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
-            )}
-          </div>
+        {/* Always-visible mobile nav tabs (only when user has multiple routes) */}
+        {navItems.length > 1 && (
+          <nav
+            aria-label="Mobile primary"
+            className="flex items-stretch border-t border-line bg-surface px-4 sm:px-6 md:hidden"
+          >
+            {navItems.map((item) => (
+              <NavLink
+                key={item.key}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex min-h-[42px] flex-1 items-center justify-center border-b-2 px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    isActive
+                      ? 'border-ink text-ink'
+                      : 'border-transparent text-ink-secondary hover:text-ink'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
         )}
       </header>
-
-      {/* Click-to-dismiss backdrop behind mobile navigation overlay */}
-      {mobileMenuOpen && (
-        <div
-          aria-hidden="true"
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 top-14 z-30 bg-black/40 backdrop-blur-[1px] md:hidden animate-fade-in"
-        />
-      )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
         <Outlet />
