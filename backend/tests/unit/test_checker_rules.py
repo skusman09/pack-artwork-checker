@@ -851,8 +851,8 @@ def test_upload_auto_check_and_failure_resilience_and_recheck(
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    headers = _login_headers(checker_api_client, "design1@packguard.test")
-    regulatory_headers = _login_headers(checker_api_client, "regulatory@packguard.test")
+    headers = _login_headers(checker_api_client, "design1@example.invalid")
+    regulatory_headers = _login_headers(checker_api_client, "regulatory@example.invalid")
 
     # 1. Simulate external Vision API failure during upload -> upload still returns 201!
     def _failing_vision(_bytes: bytes):
@@ -1052,3 +1052,50 @@ def test_rule_3_scans_non_master_variant_front_without_double_reporting() -> Non
         ("3.2", "BANNED_MEDICAL_CLAIM"),
         ("3.3", "BANNED_ABSOLUTE_CLAIM"),
     }
+
+
+@pytest.mark.parametrize("text,banned", [
+    ("Permanent results", True),
+    ("PERMANENT results", True),
+    ("Permanently smooth skin", True),
+    ("Impermanent finish", False),
+    ("Permanentl finish", False),
+])
+@pytest.mark.parametrize("as_variant", [False, True])
+def test_rule_3_3_permanent_word_boundaries(text: str, banned: bool, as_variant: bool) -> None:
+    extracted = _make_extracted(
+        variant_front=text if as_variant else "with Vitamin B3",
+        claims_found=[] if as_variant else [ExtractedClaim(text=text)],
+    )
+    findings = rule_3_claims(extracted, _make_ocr_metrics(), _make_master())
+    absolute = [finding for finding in findings if finding.rule_id == "3.3"]
+    assert bool(absolute) is banned
+    assert all(finding.error_type == "BANNED_ABSOLUTE_CLAIM" for finding in absolute)
+
+
+@pytest.mark.parametrize("equivalent,matched,expected", [
+    ("false", "Boosts radiance", False),
+    ("true", "Boosts radiance", False),
+    (1, "Boosts radiance", False),
+    (True, "Invented approved claim", False),
+    (True, None, False),
+    (False, "Boosts radiance", False),
+    (True, "Boosts radiance", True),
+])
+def test_claim_matcher_requires_boolean_true_and_master_reference(
+    monkeypatch: pytest.MonkeyPatch, equivalent, matched, expected: bool,
+) -> None:
+    monkeypatch.setattr(
+        "app.checker.claim_matcher.generate_json_text",
+        lambda *_args, **_kwargs: (
+            {"results": [{
+                "claim": "Adds luminous glow",
+                "equivalent": equivalent,
+                "matched_approved_claim": matched,
+            }]},
+            "gemini",
+            Decimal("0"),
+        ),
+    )
+    result = match_claims_semantically(["Adds luminous glow"], ["Boosts radiance"])
+    assert result.verdicts[0].equivalent is expected

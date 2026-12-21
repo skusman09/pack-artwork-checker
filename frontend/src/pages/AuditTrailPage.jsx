@@ -101,7 +101,6 @@ export function AuditTrailPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-ink">Audit Trail</h1>
@@ -123,7 +122,6 @@ export function AuditTrailPage() {
         )}
       </div>
 
-      {/* Hash-Chain Integrity Verification Card */}
       {verifying && !verification ? (
         <div className="surface-card flex items-center gap-3 p-4">
           <Skeleton className="h-10 w-10 rounded-lg" />
@@ -211,7 +209,6 @@ export function AuditTrailPage() {
         </div>
       )}
 
-      {/* Filters & Ledger */}
       <div className="surface-card">
         <div className="flex flex-col gap-2.5 rounded-t-xl border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <SelectMenu
@@ -272,7 +269,6 @@ export function AuditTrailPage() {
           />
         ) : (
           <>
-            {/* Desktop Table (lg+) */}
             <div className="hidden overflow-x-auto rounded-b-xl lg:block">
               <table className="min-w-full divide-y divide-line text-xs">
                 <thead className="bg-surface-muted/50 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
@@ -371,7 +367,6 @@ export function AuditTrailPage() {
               </table>
             </div>
 
-            {/* Mobile & Tablet Stacked Cards (< lg) */}
             <div className="divide-y divide-line overflow-hidden rounded-b-xl lg:hidden">
               {logs.map((entry) => {
                 const isExpanded = expandedId === entry.id;

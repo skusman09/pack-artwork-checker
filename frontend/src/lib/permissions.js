@@ -43,8 +43,7 @@ export const WORKFLOW_STEPS = Object.freeze([
   { index: 5, role: ROLES.PRINT_VENDOR, label: 'Print Vendor' },
 ]);
 
-// Option B: Reserve emerald/amber/rose/sky strictly for statuses.
-// Role pills stay neutral/clinical with distinct colored identity dots.
+// Role dots identify reviewers; status colors indicate review outcomes.
 const INTERNAL_ROLE_BADGE = 'bg-surface-muted/70 text-ink border-line';
 const EXTERNAL_ROLE_BADGE =
   'bg-surface text-ink-secondary border-dashed border-line-strong';

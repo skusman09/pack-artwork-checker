@@ -163,7 +163,7 @@ def verify_audit_entries(entries: Iterable[AuditLog]) -> AuditVerifyResponse:
 
 
 def verify_audit_chain(db: Session) -> AuditVerifyResponse:
-    """Stream all audit_logs ordered by id ASC and verify hash-chain integrity."""
+    """Read audit logs in ascending ID order and verify hash-chain integrity."""
     stmt = select(AuditLog).order_by(AuditLog.id.asc())
     rows = db.execute(stmt).scalars()
     return verify_audit_entries(rows)

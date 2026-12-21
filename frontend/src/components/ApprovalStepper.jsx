@@ -139,7 +139,6 @@ export function ApprovalStepper({
       aria-label="5-step approval pipeline"
       className="surface-card p-4 sm:p-5"
     >
-      {/* Header */}
       <div className="mb-5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
@@ -158,7 +157,6 @@ export function ApprovalStepper({
         </div>
       </div>
 
-      {/* Desktop connected horizontal stepper (lg+) */}
       <ol className="hidden lg:grid lg:grid-cols-5">
         {stepStates.items.map((item, idx) => {
           const isFirst = idx === 0;
@@ -172,7 +170,6 @@ export function ApprovalStepper({
               aria-current={item.state === 'active' ? 'step' : undefined}
               className="flex flex-col items-center text-center"
             >
-              {/* Node + left/right connectors */}
               <div className="flex w-full items-center">
                 <div
                   aria-hidden="true"
@@ -197,7 +194,6 @@ export function ApprovalStepper({
                 />
               </div>
 
-              {/* Step metadata */}
               <div className="mt-3 max-w-[168px] space-y-0.5 px-1.5">
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted tabular-nums">
                   Step {item.index}
@@ -218,7 +214,6 @@ export function ApprovalStepper({
         })}
       </ol>
 
-      {/* Mobile & Tablet connected vertical timeline (< lg) */}
       <ol className="lg:hidden">
         {stepStates.items.map((item, idx) => {
           const isLast = idx === stepStates.items.length - 1;

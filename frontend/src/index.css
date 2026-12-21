@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    /* Clinical editorial warm-white compliance palette (RGB triplets for Tailwind alpha modifiers) */
+    /* RGB triplets support Tailwind opacity modifiers. */
     --bg-canvas: 248 248 246;
     --bg-surface: 255 255 255;
     --bg-surface-muted: 242 242 238;
@@ -22,7 +22,6 @@
   }
 
   .dark {
-    /* Deep neutral zinc compliance palette (zero neon glow) */
     --bg-canvas: 12 12 14;
     --bg-surface: 19 19 22;
     --bg-surface-muted: 27 27 31;
@@ -98,5 +97,16 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  .bg-editorial-grid {
+    background-image:
+      linear-gradient(to right, rgb(var(--text-primary) / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--text-primary) / 0.045) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+
+  .surface-showcase {
+    @apply rounded-2xl border border-zinc-300/90 bg-surface shadow-[0_18px_50px_-24px_rgba(0,0,0,0.14)] dark:border-line dark:shadow-[0_24px_64px_-24px_rgba(0,0,0,0.78)] dark:ring-1 dark:ring-white/[0.05];
   }
 }

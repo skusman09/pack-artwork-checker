@@ -1,6 +1,6 @@
 # PackGuard — Build Log (`BUILD_LOG.md`)
 
-> Submission build log for **Pilgrim AI Intern Build Challenge — Project 03 (Pack Artwork Checker & Version Tracker)**. All metrics, milestones, and bugs below are derived strictly from live runs against the provided sample pack (`A01`–`A12` + `A02_v2`), the automated test suite, and repository commit history.
+> Submission build log for **Pilgrim AI Intern Build Challenge — Project 03 (Pack Artwork Checker & Version Tracker)**. The saved CSV, automated tests, and commit history support the implementation notes below. Timing and cost figures describe an earlier development run and are estimates, not a benchmark or billing guarantee.
 
 ## 1. Problem & Target Users
 
@@ -14,7 +14,7 @@ Before a D2C cosmetics pack goes to print, its flat dual-panel artwork must clea
 
 Running reviews over email and chat causes lost versions, stalled handoffs with no ownership visibility, and missed single-field defects (wrong MRP, missing net quantity, `"Marketed by"` substituting for `"Manufactured by"`, or misspelled ingredients) that can spoil an entire print batch.
 
-**PackGuard** gives every role a shared queue showing what is waiting on them and how long each step took, runs a rule-cited hybrid compliance check in ~6 seconds per upload to assist reviewers, enforces strict sequential human sign-offs (automation never marks artwork `READY_TO_PRINT`), and records every state change in a tamper-evident SHA-256 hash-chained audit ledger.
+**PackGuard** gives every role a shared queue showing what is waiting on them and how long each step took, runs a rule-cited hybrid compliance check to assist reviewers, enforces sequential human sign-offs, and records uploads, checks, and decisions in a tamper-evident audit ledger. Only the final human approval marks artwork `READY_TO_PRINT`.
 
 ## 2. System Architecture & Data Flow
 
@@ -48,7 +48,7 @@ PackGuard is a **single monorepo** organized as a **Domain-Based Modular Monolit
 
 ## 3. Chronological Milestone Summary
 
-Derived from `docs/ENGINEERING_JOURNAL.md` and `git log --oneline`:
+Milestones recorded in the repository's commit history:
 
 1. **Monorepo Scaffold & Architecture Lock (`dfe9207`–`ed27026`):** Initialized single-monorepo structure (`backend/`, `frontend/`, `data/`, `output/`), `.env.example`, `docker-compose.yml`, locked `docs/SPEC.md`, and committed the baseline challenge instructions untouched.
 2. **Database Schema, Migrations & Invariants (`db527bf`–`3e82bc7`):** Switched to direct `bcrypt` + `PyJWT` for Python 3.12+/3.13+ compatibility; authored 8 SQLAlchemy 2.0 models, 7 PostgreSQL enums, Alembic `0001_initial_schema.py`, row-level `BEFORE UPDATE OR DELETE` immutability triggers (`audit_logs`, `approval_decisions`), `ck_rejection_requires_comment`, partial unique index `uq_one_ready_to_print_per_artwork`, idempotent product/user seeder (8 SKUs + 6 accounts), and DB invariant pytest suite.
@@ -75,9 +75,9 @@ Derived from `docs/ENGINEERING_JOURNAL.md` and `git log --oneline`:
 
 All rules run as general-purpose validators in `backend/app/checker/rules.py` with **zero hardcoded artwork answers** and **dynamic SKU resolution** against `data/product_master.csv`.
 
-- **Clean packs (`NONE`):** `A01`, `A08`, `A12` — 0 false alarms.
-- **Defective packs caught (all defects in `A02`–`A07`, `A09`–`A11`):**
-  - `A02` → `MRP_MISMATCH` (`Rule 1.3`: Rs 499 vs master Rs 449); `A02_v2` → `PASS` (0 findings, resolved).
+- **Artworks reported clean (`NONE`) in the saved CSV:** `A01`, `A08`, `A12`.
+- **Findings in the saved CSV:**
+  - `A02` → `MRP_MISMATCH` (`Rule 1.3`: Rs 499 vs master Rs 449).
   - `A03` → `MISSING_NET_QUANTITY` (`Rule 1.2`).
   - `A04` → `BANNED_MEDICAL_CLAIM` (`Rule 3.2`: `'Cures'`), `BANNED_ABSOLUTE_CLAIM` (`Rule 3.3`: `'100%'`, `'guaranteed'`).
   - `A05` → `MISSING_INGREDIENT` (`Rule 1.11`: `'Ascorbyl Glucoside'`).
@@ -97,6 +97,7 @@ All rules run as general-purpose validators in `backend/app/checker/rules.py` wi
 - **N+1 CSV export & batch timer bug:** Refactored `export_all_artworks_csv` from `2 + 2N` loop queries to constant batch queries (verified by query-count regression test) and fixed `batch_evaluate.py` to measure full Stage 1–4 wall-clock duration.
 - **Pre-deploy DB & Alembic hardening (`a0888f4`):** Normalized bare `postgres://` / `postgresql://` URLs to `postgresql+psycopg://`, bypassed `ConfigParser` `%`-interpolation in `alembic/env.py` for URL-encoded passwords, added startup `JWT_SECRET_KEY` fail-fast via FastAPI `lifespan`, stripped trailing slashes in CORS origins + exposed `Content-Disposition`, and made CSV exports fail closed. Also restored accidentally omitted `target_metadata = Base.metadata` in `alembic/env.py` caught by tests.
 - **Windows Application Control native addon blocks:** Invoked Python tools via `python -m ...` (bypassing blocked `pip.exe` shim) and aliased `rollup` to `@rollup/wasm-node`.
+- **Final audit corrections:** Fixed the Rule 3.3 regex that missed `permanent`. The semantic matcher now requires a JSON boolean `true` and a reference to an actual approved claim; a string such as `"false"` cannot clear a finding. Removed the database password fallback and moved all six reviewer email addresses into environment configuration. Existing accounts are preserved when seed configuration is incomplete.
 - **Frontend layout, contrast & focus fixes:**
   - Replaced `md:ring-0` with `max-md:ring-2 max-md:ring-ink/20` on mobile account trigger so desktop keyboard `focus-visible` rings stay intact.
   - Removed the auto-login behavior and layout-shifting selection banner on `LoginPage` (`0.00px` shift on demo card click).
@@ -107,21 +108,25 @@ All rules run as general-purpose validators in `backend/app/checker/rules.py` wi
 
 ## 7. Known Limitations & Next Steps
 
-- **Synchronous check execution (~6s/upload):** Suitable for single uploads; bulk multi-SKU uploads should move to async background workers (Celery/ARQ + Redis) with live progress streaming.
+- **Synchronous check execution:** The earlier development run averaged about 6s per upload; provider latency varies. Bulk uploads need background processing and progress reporting.
 - **No bounding-box overlay in the inspector:** RapidOCR already stores token `bbox` coordinates inside `ocr_metrics_json`; rendering clickable highlight overlays on the dual-panel viewer is the highest-impact next UX feature.
 - **Local auth only (no SSO/OIDC) and no SLA alerts:** Production rollout would add enterprise SSO, idle-step notifications (>24h wait), and print-vendor webhooks.
 - **English/Indian label rules only:** Regional-language labels (Hindi/Marathi) require multilingual OCR tuning and translated keyword dictionaries.
+- **Extraction and legibility limits:** Rule 2.1 uses OCR bounding-box tolerances (82%, or 92% with visual confirmation), so small font-size differences can be missed. Product-name extraction assumes a front-panel title, and missing raw MRP text can leave format validation incomplete. These need evaluation on more unseen layouts before changing calibrated behavior.
+- **Scale and request handling:** Artwork lists load all versions; audit listing has a limit but no page cursor, and verification buffers the ledger in memory. Concurrent detail/filter requests can display an older response. The S3 download body and client lack explicit closure. Transient session-hydration failures clear the login token, and the recheck success toast does not distinguish a completed check from a failed run. These are follow-up reliability tasks.
+- **Specification drift:** `docs/SPEC.md` records the initial design; some endpoint names, model fields, and provider defaults differ from the implementation. The current API contract is available at `/docs`.
+- **Historical access details:** Earlier commits contain reviewer identifiers and a local database password default. The current cleanup removes them from active source while preserving history. Previously exposed credentials require rotation outside the repository; reviewer access belongs in the portal.
 - **Render free-tier cold starts:** Idle free containers sleep and incur ~30–50s wake-up latency (UI fades in `"Waking up workspace…"` after 4s during auth bootstrap).
 
 ## 8. Estimated Running Cost
 
-Measured live evaluation using `gemini-3.5-flash-lite` (`$0.30` / 1M input, `$2.50` / 1M output tokens; `gpt-4o-mini` fallback: `$0.15` / `$0.60` per 1M tokens). RapidOCR runs locally on CPU with **$0 per-page fee**.
+The earlier development run used the rates configured in `backend/app/checker/vision_client.py`: `gemini-3.5-flash-lite` at `$0.30` / 1M input and `$2.50` / 1M output tokens, with `gpt-4o-mini` fallback at `$0.15` / `$0.60`. These are estimator assumptions and have not been revalidated against current provider billing. RapidOCR runs locally with no per-page API fee.
 
-| Metric | Measured Value |
+| Metric | Recorded development estimate |
 |---|---|
 | Artworks evaluated | 13 (`A01`–`A12` + `A02_v2`) |
 | Average end-to-end latency | `6,050 ms` (`6.05s`) / artwork (range `4.77s`–`7.87s`) |
-| Total LLM cost (13 artworks) | `$0.030388` |
+| Estimated LLM cost (13 artworks) | `$0.030388` |
 | **Average LLM cost / artwork** | **`$0.002338`** |
 
 | Scale | AI API Spend (Est.) | Hosting (Free vs Paid Tiers) | Estimated Total |

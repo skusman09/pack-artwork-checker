@@ -42,12 +42,10 @@ export function AppLayout() {
   const displayName = useMemo(() => getShortUserName(user?.full_name), [user?.full_name]);
   const initials = useMemo(() => getUserInitials(user?.full_name), [user?.full_name]);
 
-  // Close account popover on navigation.
   useEffect(() => {
     setAccountOpen(false);
   }, [location.pathname]);
 
-  // Close account popover on click-outside.
   useEffect(() => {
     if (!accountOpen) return undefined;
 
@@ -60,7 +58,6 @@ export function AppLayout() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [accountOpen]);
 
-  // Close account popover on Escape.
   useEffect(() => {
     if (!accountOpen) return undefined;
 
@@ -83,7 +80,6 @@ export function AppLayout() {
               : 'flex justify-between gap-2 md:gap-4'
           }`}
         >
-          {/* Left: Brand | Hairline Divider | Inline Primary Nav (desktop) */}
           <div
             className={`flex min-w-0 items-center gap-4 ${
               hasMultipleNav ? 'justify-self-start' : ''
@@ -126,7 +122,6 @@ export function AppLayout() {
             </nav>
           </div>
 
-          {/* Center: Compact segmented nav toggle (mobile only, multi-route roles) */}
           {hasMultipleNav && (
             <nav
               aria-label="Mobile primary"
@@ -151,7 +146,6 @@ export function AppLayout() {
             </nav>
           )}
 
-          {/* Right: Desktop Theme Toggle + Unified Account Menu */}
           <div
             className={`flex shrink-0 items-center gap-2 md:gap-2.5 ${
               hasMultipleNav ? 'justify-self-end' : ''

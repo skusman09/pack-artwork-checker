@@ -23,15 +23,8 @@ _GEMINI_ENDPOINT_TEMPLATE = (
 )
 _OPENAI_CHAT_ENDPOINT = "https://api.openai.com/v1/chat/completions"
 
-# Published standard API token pricing in USD per 1,000,000 tokens (input, output).
-# Sources:
-#   Gemini Developer API pricing: https://ai.google.dev/gemini-api/docs/pricing
-#     - gemini-2.5-flash: $0.30 / 1M input, $2.50 / 1M output (thinking tokens billed as output)
-#     - gemini-2.0-flash: $0.10 / 1M input, $0.40 / 1M output
-#     - gemini-2.5-pro:   $1.25 / 1M input, $10.00 / 1M output
-#   OpenAI API pricing: https://openai.com/api/pricing/
-#     - gpt-4o-mini:      $0.15 / 1M input, $0.60 / 1M output
-#     - gpt-4o:           $2.50 / 1M input, $10.00 / 1M output
+# Estimator assumptions in USD per million input/output tokens.
+# Rates are not fetched from providers; refresh them when pricing changes.
 _MODEL_PRICING_PER_1M: dict[str, tuple[Decimal, Decimal]] = {
     "gemini-3.5-flash-lite": (Decimal("0.30"), Decimal("2.50")),
     "gemini-3.5-flash": (Decimal("1.50"), Decimal("9.00")),

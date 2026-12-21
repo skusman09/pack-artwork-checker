@@ -59,13 +59,19 @@ def match_claims_semantically(
     raw_json, provider_used, cost = generate_json_text(prompt, system_prompt=_SYSTEM_PROMPT)
     raw_results = raw_json.get("results") or []
 
+    approved_norms = {normalize_claim(claim) for claim in approved_claims}
     parsed_by_norm: dict[str, ClaimMatchVerdict] = {}
     for entry in raw_results:
         if not isinstance(entry, dict) or not entry.get("claim"):
             continue
         claim_text = str(entry["claim"]).strip()
-        equivalent = bool(entry.get("equivalent", False))
         matched = entry.get("matched_approved_claim")
+        # Only an explicit JSON true linked to a master claim can clear a finding.
+        equivalent = (
+            entry.get("equivalent") is True
+            and isinstance(matched, str)
+            and normalize_claim(matched) in approved_norms
+        )
         reasoning = str(entry.get("reasoning") or "").strip()
         parsed_by_norm[normalize_claim(claim_text)] = ClaimMatchVerdict(
             claim=claim_text,

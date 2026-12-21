@@ -11,13 +11,15 @@ from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 import app.core.storage as storage_mod
+import app.core.seed as seed_mod
 from app.artworks.models import ArtworkVersion, CheckStatus, WorkflowStatus
 from app.audit.models import AuditLog
 from app.audit.service import verify_audit_entries
+from app.auth.models import User
 from app.checker.models import CheckFinding, CheckRun, CheckRunStatus, FindingSeverity, PanelLocation
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.seed import SEED_USERS, seed_all
+from app.core.seed import get_seed_users, seed_all
 from app.main import app
 from app.workflow.models import ApprovalDecision, ApprovalDecisionType
 
@@ -25,6 +27,27 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _A02_V1_PATH = _REPO_ROOT / "data" / "artworks" / "A02_Rosemary_Hair_Growth_Oil.png"
 _A02_V2_PATH = _REPO_ROOT / "data" / "artworks" / "A02_v2_Rosemary_Hair_Growth_Oil.png"
 _TEST_PASSWORD = "TestOnlyPassword!123"
+
+
+@pytest.mark.parametrize("missing_setting", ["SEED_DEFAULT_PASSWORD", "SEED_DESIGN_LEAD_1_EMAIL"])
+def test_startup_preserves_existing_reviewers_when_seed_config_is_incomplete(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch, capsys, missing_setting: str,
+) -> None:
+    seed_all(db_session, default_password=_TEST_PASSWORD)
+    before = set(db_session.execute(select(User.id, User.email, User.password_hash, User.role)).all())
+    monkeypatch.setattr(settings, "SEED_DEFAULT_PASSWORD", _TEST_PASSWORD)
+    monkeypatch.setattr(settings, missing_setting, "")
+    monkeypatch.setattr(seed_mod, "SessionLocal", lambda: db_session)
+    seed_mod.main()
+    after = set(db_session.execute(select(User.id, User.email, User.password_hash, User.role)).all())
+    assert before == after
+    assert "existing accounts are unchanged" in capsys.readouterr().out
+
+
+def test_seed_rejects_duplicate_reviewer_addresses(seed_reviewers, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "SEED_DESIGN_LEAD_2_EMAIL", settings.SEED_DESIGN_LEAD_1_EMAIL)
+    with pytest.raises(ValueError, match="distinct"):
+        get_seed_users()
 
 
 @pytest.fixture()
@@ -92,13 +115,13 @@ def test_login_and_auth_guards(api_client: TestClient) -> None:
     # Wrong password must return 401.
     bad_login = api_client.post(
         "/api/auth/login",
-        json={"email": "design1@packguard.test", "password": "WrongPassword!"},
+        json={"email": "design1@example.invalid", "password": "WrongPassword!"},
     )
     assert bad_login.status_code == 401
 
     # All 6 seeded users can authenticate and fetch /me.
     last_headers: dict[str, str] = {}
-    for email, full_name, role in SEED_USERS:
+    for email, full_name, role in get_seed_users():
         login_resp = api_client.post(
             "/api/auth/login",
             json={"email": email.upper(), "password": _TEST_PASSWORD},
@@ -130,9 +153,9 @@ def test_login_and_auth_guards(api_client: TestClient) -> None:
 
 
 def test_upload_v1_blocks_self_approval_and_wrong_role(api_client: TestClient) -> None:
-    design1 = _login_headers(api_client, "design1@packguard.test")
-    design2 = _login_headers(api_client, "design2@packguard.test")
-    brand = _login_headers(api_client, "brand@packguard.test")
+    design1 = _login_headers(api_client, "design1@example.invalid")
+    design2 = _login_headers(api_client, "design2@example.invalid")
+    brand = _login_headers(api_client, "brand@example.invalid")
 
     upload_resp = _upload_sample(api_client, design1, _A02_V1_PATH)
     assert upload_resp.status_code == 201, upload_resp.text
@@ -191,9 +214,9 @@ def test_reject_requires_comment_and_v2_resets_to_step_1(
     api_client: TestClient,
     db_session: Session,
 ) -> None:
-    design1 = _login_headers(api_client, "design1@packguard.test")
-    design2 = _login_headers(api_client, "design2@packguard.test")
-    brand = _login_headers(api_client, "brand@packguard.test")
+    design1 = _login_headers(api_client, "design1@example.invalid")
+    design2 = _login_headers(api_client, "design2@example.invalid")
+    brand = _login_headers(api_client, "brand@example.invalid")
 
     v1_id = _upload_sample(api_client, design1, _A02_V1_PATH).json()["version_id"]
 
@@ -263,13 +286,13 @@ def test_full_5_step_approval_and_single_ready_to_print_superseding(
     api_client: TestClient,
     db_session: Session,
 ) -> None:
-    design1 = _login_headers(api_client, "design1@packguard.test")
+    design1 = _login_headers(api_client, "design1@example.invalid")
     approvers = [
-        _login_headers(api_client, "design2@packguard.test"),
-        _login_headers(api_client, "brand@packguard.test"),
-        _login_headers(api_client, "regulatory@packguard.test"),
-        _login_headers(api_client, "quality@packguard.test"),
-        _login_headers(api_client, "vendor@packguard.test"),
+        _login_headers(api_client, "design2@example.invalid"),
+        _login_headers(api_client, "brand@example.invalid"),
+        _login_headers(api_client, "regulatory@example.invalid"),
+        _login_headers(api_client, "quality@example.invalid"),
+        _login_headers(api_client, "vendor@example.invalid"),
     ]
 
     v1_id = _upload_sample(api_client, design1, _A02_V1_PATH).json()["version_id"]
@@ -344,10 +367,10 @@ def test_audit_chain_verification_and_csv_export(
     api_client: TestClient,
     db_session: Session,
 ) -> None:
-    design1 = _login_headers(api_client, "design1@packguard.test")
-    design2 = _login_headers(api_client, "design2@packguard.test")
-    regulatory = _login_headers(api_client, "regulatory@packguard.test")
-    quality = _login_headers(api_client, "quality@packguard.test")
+    design1 = _login_headers(api_client, "design1@example.invalid")
+    design2 = _login_headers(api_client, "design2@example.invalid")
+    regulatory = _login_headers(api_client, "regulatory@example.invalid")
+    quality = _login_headers(api_client, "quality@example.invalid")
 
     upload_body = _upload_sample(api_client, design1, _A02_V2_PATH).json()
     v1_id = upload_body["version_id"]
@@ -499,7 +522,7 @@ def test_audit_chain_verification_and_csv_export(
 
 
 def test_upload_validation_and_product_mismatch(api_client: TestClient) -> None:
-    design1 = _login_headers(api_client, "design1@packguard.test")
+    design1 = _login_headers(api_client, "design1@example.invalid")
 
     # Unsupported MIME type -> 422.
     bad_mime = api_client.post(
@@ -544,7 +567,7 @@ def test_export_all_artworks_csv_uses_constant_queries(
     api_client: TestClient,
     db_session: Session,
 ) -> None:
-    design1 = _login_headers(api_client, "design1@packguard.test")
+    design1 = _login_headers(api_client, "design1@example.invalid")
 
     # Upload 4 distinct artworks with completed check runs (2 with findings, 2 clean).
     for idx in range(1, 5):
@@ -614,7 +637,7 @@ def test_export_all_artworks_csv_fail_closed_statuses(
     api_client: TestClient,
     db_session: Session,
 ) -> None:
-    design1 = _login_headers(api_client, "design1@packguard.test")
+    design1 = _login_headers(api_client, "design1@example.invalid")
 
     uploaded_ids: dict[str, UUID] = {}
     for code in ("MIX1_PASS", "MIX2_ISSUE", "MIX3_PENDING", "MIX4_FAILED"):
@@ -695,11 +718,11 @@ def test_export_all_artworks_csv_fail_closed_statuses(
 def test_rbac_endpoint_permission_matrix(api_client: TestClient) -> None:
     """Enforce exact Role x Endpoint parity across all 5 seeded reviewer roles."""
     headers_by_role = {
-        "DESIGN_LEAD": _login_headers(api_client, "design1@packguard.test"),
-        "BRAND_MANAGER": _login_headers(api_client, "brand@packguard.test"),
-        "REGULATORY": _login_headers(api_client, "regulatory@packguard.test"),
-        "QUALITY": _login_headers(api_client, "quality@packguard.test"),
-        "PRINT_VENDOR": _login_headers(api_client, "vendor@packguard.test"),
+        "DESIGN_LEAD": _login_headers(api_client, "design1@example.invalid"),
+        "BRAND_MANAGER": _login_headers(api_client, "brand@example.invalid"),
+        "REGULATORY": _login_headers(api_client, "regulatory@example.invalid"),
+        "QUALITY": _login_headers(api_client, "quality@example.invalid"),
+        "PRINT_VENDOR": _login_headers(api_client, "vendor@example.invalid"),
     }
 
     # Upload: DESIGN_LEAD only (all other roles must receive 403).

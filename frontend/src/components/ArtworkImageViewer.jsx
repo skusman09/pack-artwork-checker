@@ -89,7 +89,6 @@ function ZoomToolbar({
 }) {
   return (
     <div className="flex flex-col gap-2 border-b border-line bg-surface px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4">
-      {/* Panel selector */}
       <div className="inline-flex w-fit max-w-full items-center rounded-lg border border-line bg-surface-muted p-0.5">
         {PANEL_MODES.map((mode) => {
           const active = panelMode === mode.id;
@@ -110,7 +109,6 @@ function ZoomToolbar({
         })}
       </div>
 
-      {/* Zoom controls */}
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-line bg-surface-muted p-0.5">
           <button
@@ -244,7 +242,6 @@ export function ArtworkImageViewer({
           zoom={zoom}
         />
 
-        {/* Compact metadata strip */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-surface-muted/45 px-3 py-2.5 text-[11px] text-ink-secondary sm:px-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="inline-flex shrink-0 items-center rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink tabular-nums">

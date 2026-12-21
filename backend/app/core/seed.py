@@ -29,13 +29,30 @@ def resolve_product_csv_path() -> Path:
 DEFAULT_PRODUCT_CSV = resolve_product_csv_path()
 
 SEED_USERS: list[tuple[str, str, UserRole]] = [
-    ("design1@packguard.test", "Aarav Mehta — Design Lead 1", UserRole.DESIGN_LEAD),
-    ("design2@packguard.test", "Diya Nair — Design Lead 2", UserRole.DESIGN_LEAD),
-    ("brand@packguard.test", "Rohan Kapoor — Brand Manager", UserRole.BRAND_MANAGER),
-    ("regulatory@packguard.test", "Meera Iyer — Regulatory Lead", UserRole.REGULATORY),
-    ("quality@packguard.test", "Kabir Shah — Quality Assurance", UserRole.QUALITY),
-    ("vendor@packguard.test", "Vikram Rao — Print Vendor", UserRole.PRINT_VENDOR),
+    ("SEED_DESIGN_LEAD_1_EMAIL", "Aarav Mehta — Design Lead 1", UserRole.DESIGN_LEAD),
+    ("SEED_DESIGN_LEAD_2_EMAIL", "Diya Nair — Design Lead 2", UserRole.DESIGN_LEAD),
+    ("SEED_BRAND_MANAGER_EMAIL", "Rohan Kapoor — Brand Manager", UserRole.BRAND_MANAGER),
+    ("SEED_REGULATORY_EMAIL", "Meera Iyer — Regulatory Lead", UserRole.REGULATORY),
+    ("SEED_QUALITY_EMAIL", "Kabir Shah — Quality Assurance", UserRole.QUALITY),
+    ("SEED_PRINT_VENDOR_EMAIL", "Vikram Rao — Print Vendor", UserRole.PRINT_VENDOR),
 ]
+
+
+def get_seed_users() -> list[tuple[str, str, UserRole]]:
+    users = []
+    seen_emails: set[str] = set()
+    for setting_name, full_name, role in SEED_USERS:
+        email = getattr(settings, setting_name).strip().lower()
+        if not email or email.startswith("replace_with_") or email.count("@") != 1:
+            raise ValueError(f"{setting_name} must contain a reviewer email address.")
+        local_part, domain = email.split("@")
+        if not local_part or not domain or any(char.isspace() for char in email):
+            raise ValueError(f"{setting_name} must contain a reviewer email address.")
+        if email in seen_emails:
+            raise ValueError("Seed reviewer email addresses must be distinct.")
+        seen_emails.add(email)
+        users.append((email, full_name, role))
+    return users
 
 
 def _split_semicolon_list(raw: str) -> list[str]:
@@ -89,9 +106,10 @@ def seed_users(db: Session, default_password: str | None = None) -> int:
             "SEED_DEFAULT_PASSWORD is not set or empty. Set it in .env before running the seeder."
         )
 
+    users = get_seed_users()
     password_hash = hash_password(password)
     count = 0
-    for email, full_name, role in SEED_USERS:
+    for email, full_name, role in users:
         normalized_email = email.lower().strip()
         stmt = (
             insert(User)
@@ -130,13 +148,22 @@ def seed_all(
 
 
 def main() -> None:
+    seed_error = None
     if not settings.SEED_DEFAULT_PASSWORD or not settings.SEED_DEFAULT_PASSWORD.strip():
+        seed_error = "SEED_DEFAULT_PASSWORD is unset."
+    else:
+        try:
+            get_seed_users()
+        except ValueError as exc:
+            seed_error = str(exc)
+    if seed_error:
         with SessionLocal() as db:
             product_count = seed_products(db)
             db.commit()
         print(
-            f"WARNING: SEED_DEFAULT_PASSWORD is unset; upserted {product_count} products "
-            "and skipped demo user seeding."
+            f"WARNING: {seed_error} Upserted {product_count} products and skipped "
+            "reviewer seeding; existing accounts are unchanged. Fresh installs need "
+            "SEED_DEFAULT_PASSWORD and all six SEED_*_EMAIL settings."
         )
         return
     with SessionLocal() as db:

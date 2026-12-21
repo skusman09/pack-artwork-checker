@@ -152,7 +152,6 @@ export function QueuePage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-ink">Review Queue</h1>
@@ -188,7 +187,6 @@ export function QueuePage() {
         )}
       </div>
 
-      {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <KpiCard
           label="Total"
@@ -227,7 +225,6 @@ export function QueuePage() {
         </div>
       )}
 
-      {/* Filter bar + Table */}
       <div className="surface-card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div
@@ -351,7 +348,6 @@ export function QueuePage() {
           />
         ) : (
           <>
-            {/* Desktop Table (lg+) */}
             <div className="hidden overflow-x-auto lg:block">
               <table className="min-w-full divide-y divide-line text-sm">
                 <thead className="bg-surface-muted/50 text-left text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
@@ -451,7 +447,6 @@ export function QueuePage() {
               </table>
             </div>
 
-            {/* Mobile & Tablet Stacked Cards (< lg) */}
             <div className="divide-y divide-line lg:hidden">
               {filteredRows.map((row) => {
                 const waiting = resolveWaitingInfo(row);

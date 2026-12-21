@@ -21,6 +21,20 @@ import app.workflow.models  # noqa: F401
 _BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
+@pytest.fixture()
+def seed_reviewers(monkeypatch: pytest.MonkeyPatch) -> None:
+    emails = {
+        "SEED_DESIGN_LEAD_1_EMAIL": "design1@example.invalid",
+        "SEED_DESIGN_LEAD_2_EMAIL": "design2@example.invalid",
+        "SEED_BRAND_MANAGER_EMAIL": "brand@example.invalid",
+        "SEED_REGULATORY_EMAIL": "regulatory@example.invalid",
+        "SEED_QUALITY_EMAIL": "quality@example.invalid",
+        "SEED_PRINT_VENDOR_EMAIL": "vendor@example.invalid",
+    }
+    for name, email in emails.items():
+        monkeypatch.setattr(settings, name, email)
+
+
 def _get_test_database_url() -> str:
     dev_url = make_url(settings.DATABASE_URL)
     return dev_url.set(database="packguard_test").render_as_string(hide_password=False)
@@ -64,7 +78,7 @@ def test_engine(test_db_url: str):
 
 
 @pytest.fixture(scope="function")
-def db_session(test_engine) -> Generator[Session, None, None]:
+def db_session(test_engine, seed_reviewers) -> Generator[Session, None, None]:
     # TRUNCATE does not fire row-level BEFORE DELETE triggers, keeping immutable tables clean per test.
     with test_engine.begin() as conn:
         conn.execute(

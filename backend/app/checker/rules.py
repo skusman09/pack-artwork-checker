@@ -103,7 +103,7 @@ _BANNED_MEDICAL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 _BANNED_ABSOLUTE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("100%", re.compile(r"(?<!\w)100\s*%")),
     ("guaranteed", re.compile(r"\bguaranteed?\b", re.IGNORECASE)),
-    ("permanent", re.compile(r"\bpermanently?\b", re.IGNORECASE)),
+    ("permanent", re.compile(r"\bpermanent(?:ly)?\b", re.IGNORECASE)),
     ("instant results", re.compile(r"\binstant\s+results?\b", re.IGNORECASE)),
     ("miracle", re.compile(r"\bmiracles?\b", re.IGNORECASE)),
 )

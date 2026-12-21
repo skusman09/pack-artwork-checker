@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     """Application configuration loaded exclusively from environment variables / .env."""
 
     # Database
-    DATABASE_URL: str = "postgresql+psycopg://packguard:packguard_local_dev@localhost:5432/packguard"
+    DATABASE_URL: str = "postgresql+psycopg://localhost:5432/packguard"
 
     # JWT Authentication
     JWT_SECRET_KEY: str = ""
@@ -32,6 +32,12 @@ class Settings(BaseSettings):
 
     # Idempotent demo seeding (never hardcoded)
     SEED_DEFAULT_PASSWORD: str = ""
+    SEED_DESIGN_LEAD_1_EMAIL: str = ""
+    SEED_DESIGN_LEAD_2_EMAIL: str = ""
+    SEED_BRAND_MANAGER_EMAIL: str = ""
+    SEED_REGULATORY_EMAIL: str = ""
+    SEED_QUALITY_EMAIL: str = ""
+    SEED_PRINT_VENDOR_EMAIL: str = ""
 
     # Vision LLM providers (primary + fallback)
     VISION_PRIMARY_PROVIDER: str = "gemini"

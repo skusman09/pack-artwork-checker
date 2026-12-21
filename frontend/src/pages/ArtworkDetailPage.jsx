@@ -61,10 +61,8 @@ export function ArtworkDetailPage() {
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
 
-  // Findings severity filter
   const [severityFilter, setSeverityFilter] = useState('ALL');
 
-  // Action form state
   const [approveNote, setApproveNote] = useState('');
   const [rejectComment, setRejectComment] = useState('');
   const [showRejectBox, setShowRejectBox] = useState(false);
@@ -317,7 +315,6 @@ export function ArtworkDetailPage() {
 
   return (
     <div className="space-y-5">
-      {/* Top Header */}
       <div className="flex flex-col gap-4 border-b border-line pb-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-2.5">
           <Link
@@ -342,7 +339,6 @@ export function ArtworkDetailPage() {
             )}
           </div>
 
-          {/* Version selector chips (only shown when multiple versions exist) */}
           {sortedVersions.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label="Artwork versions">
               {sortedVersions.map((v) => {
@@ -389,7 +385,6 @@ export function ArtworkDetailPage() {
         )}
       </div>
 
-      {/* 5-Step Approval Pipeline */}
       <ApprovalStepper
         versionNumber={selectedVersion.version_number}
         workflowStatus={selectedVersion.workflow_status}
@@ -408,9 +403,7 @@ export function ArtworkDetailPage() {
         </div>
       )}
 
-      {/* Split-View Compliance Inspector */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Sticky Interactive Artwork Viewer */}
         <div className="min-w-0 lg:col-span-6 lg:sticky lg:top-[76px] lg:self-start">
           <ArtworkImageViewer
             imageUrl={imageUrl}
@@ -422,9 +415,7 @@ export function ArtworkDetailPage() {
           />
         </div>
 
-        {/* Right: Decision + Findings + History */}
         <div className="min-w-0 space-y-4 lg:col-span-6">
-          {/* Reviewer Decision Card */}
           <section className="surface-card space-y-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <h2 className="text-sm font-semibold text-ink">Reviewer Decision</h2>
@@ -596,7 +587,6 @@ export function ArtworkDetailPage() {
             )}
           </section>
 
-          {/* Automated Compliance Check Card */}
           <section className="surface-card space-y-3.5 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -637,7 +627,6 @@ export function ArtworkDetailPage() {
               )}
             </div>
 
-            {/* Severity counts / filters */}
             {findings.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {SEVERITY_FILTERS.map((filter) => {
@@ -739,7 +728,6 @@ export function ArtworkDetailPage() {
             )}
           </section>
 
-          {/* Version Decision History */}
           <section className="surface-card space-y-3 p-4 sm:p-5">
             <div className="flex items-center gap-2">
               <History className="h-4 w-4 text-ink-muted" />

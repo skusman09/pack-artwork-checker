@@ -242,8 +242,8 @@ def reconcile_extraction(
         ocr_metrics.raw_tokens, PanelLocation.BACK, ocr_metrics.is_dual_panel
     )
 
-    # Scope ingredients strictly to the INGREDIENTS section so unrelated words in CAUTION
-    # (e.g., "Store in a cool, dry place.") can never contaminate ingredient reconciliation.
+    # Prefer the INGREDIENTS section to avoid matching words from cautions.
+    # Fall back to back-panel tokens when no ingredient block is found.
     ing_block_tokens = extract_ingredients_block_tokens(back_tokens)
     ing_tokens = ing_block_tokens if ing_block_tokens else back_tokens
 

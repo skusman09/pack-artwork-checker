@@ -1,8 +1,3 @@
-/**
- * Custom geometric PackGuard brand mark: a packaging carton-shield silhouette
- * with a folded top lid facet and a crisp verification checkmark.
- * Balanced across 20px, 32px, and 48px in both Light and Dark themes.
- */
 export function BrandMark({ size = 32, className = '' }) {
   return (
     <svg

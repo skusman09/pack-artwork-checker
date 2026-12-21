@@ -7,26 +7,27 @@ Full-stack cosmetics packaging compliance checker, 5-gate sequential approval wo
 | Service | URL |
 |---|---|
 | **Live App (Cloudflare Pages)** | https://packguards.pages.dev |
-| **Backend API (Render)** | `[RENDER_BACKEND_URL]` |
-| **OpenAPI Docs (`/docs`)** | `[RENDER_BACKEND_URL]/docs` |
 | **Repository** | https://github.com/skusman09/03-pack-artwork-checker |
 
-- **Optional Walkthrough Video:** Set `VITE_DEMO_VIDEO_URL` in the frontend environment to any YouTube, Loom, or direct `.mp4`/`.webm` URL to embed a video player on the landing page (`/`). When unset, PackGuard renders a 3-step live evaluation preview linking into the workspace.
+The backend serves OpenAPI documentation at `/docs` on the origin configured by `VITE_API_BASE_URL`.
 
-## Demo Reviewer Accounts
+- **Optional Walkthrough Videos:** Set `VITE_INTRO_VIDEO_URL` (short overview) and/or `VITE_DEMO_VIDEO_URL` (full end-to-end walkthrough) in the frontend environment to any YouTube, Loom, or direct `.mp4`/`.webm` URL (with optional `VITE_INTRO_VIDEO_DURATION` / `VITE_DEMO_VIDEO_DURATION` labels). PackGuard renders compact click-to-play facade cards opening a distraction-free theater modal with an `Intro / Full Demo` switcher—never loading third-party YouTube iframes on page load. When unset, it renders a 3-step live evaluation preview linking into the workspace.
 
-All 6 seeded accounts are defined in `backend/app/core/seed.py` (`SEED_USERS`) and mirrored in `frontend/src/lib/demoAccounts.js`. Two Design Lead accounts are seeded so evaluators can verify both **Step 1 self-approval blocking** (`HTTP 403`) and a valid **Step 1 sign-off** in the same session.
+## 5-Role Approval Workflow
 
-| Email | Role & Reviewer | Scope | Password |
-|---|---|---|---|
-| `design1@packguard.test` | Design Lead — Aarav Mehta | Upload revisions · Step 1 sign-off | `SEED_DEFAULT_PASSWORD` / `VITE_DEMO_PASSWORD` |
-| `design2@packguard.test` | Design Lead — Diya Nair | Upload revisions · Step 1 sign-off | `SEED_DEFAULT_PASSWORD` / `VITE_DEMO_PASSWORD` |
-| `brand@packguard.test` | Brand Manager — Rohan Kapoor | Step 2 sign-off | `SEED_DEFAULT_PASSWORD` / `VITE_DEMO_PASSWORD` |
-| `regulatory@packguard.test` | Regulatory Lead — Meera Iyer | Step 3 sign-off · Audit ledger | `SEED_DEFAULT_PASSWORD` / `VITE_DEMO_PASSWORD` |
-| `quality@packguard.test` | Quality Assurance — Kabir Shah | Step 4 sign-off · Audit ledger | `SEED_DEFAULT_PASSWORD` / `VITE_DEMO_PASSWORD` |
-| `vendor@packguard.test` | Print Vendor — Vikram Rao | Step 5 final print sign-off | `SEED_DEFAULT_PASSWORD` / `VITE_DEMO_PASSWORD` |
+PackGuard enforces a sequential 5-gate human review chain where each stage requires an authorized role and maker-checker separation before artwork can be marked `READY_TO_PRINT`:
 
-> **Why is there no public signup?** PackGuard models an internal packaging-compliance RBAC workflow where each approval gate requires an authorized role and maker-checker separation. Public self-signup is intentionally disabled so users cannot self-provision privileged reviewer roles; demo passwords are supplied via environment variables (`SEED_DEFAULT_PASSWORD` / `VITE_DEMO_PASSWORD`) and the submission portal's reviewer-access field rather than committed to git.
+| Step | Role | Responsibility |
+|---|---|---|
+| 1 | **Design Lead** | Upload artwork revisions · Step 1 sign-off (uploader cannot approve own version) |
+| 2 | **Brand Manager** | Brand identity, variant copy, and claims review · Step 2 sign-off |
+| 3 | **Regulatory** | Statutory declarations (`Rules 1.1–1.12`), prohibited claims (`Rules 3.1–3.3`), and audit ledger |
+| 4 | **Quality** | Ingredients, batch/expiry, licence, legibility (`Rules 2.1–2.2`), and audit ledger |
+| 5 | **Print Vendor** | Final pre-press check · Step 5 sign-off (atomically promotes to `READY_TO_PRINT`) |
+
+The seeder creates two Design Lead accounts alongside the other four roles so evaluators can verify **Step 1 self-approval blocking** (`HTTP 403`) and a valid **Step 1 sign-off**. Reviewer email addresses and the shared initial password come from environment variables. Public self-signup is disabled so users cannot provision privileged reviewer roles.
+
+> Reviewer test accounts are provided in the challenge portal's reviewer-access field.
 
 ## Core Capabilities
 
@@ -69,7 +70,7 @@ All 6 seeded accounts are defined in `backend/app/core/seed.py` (`SEED_USERS`) a
 │       ├── components/      # AppLayout, WalkthroughPlayer, UploadArtworkModal, StatusPill, ui/*
 │       ├── context/         # AuthContext (sync boot splash), ThemeContext (Light/Dark + meta sync)
 │       ├── hooks/           # usePwaInstall
-│       ├── lib/             # api.js, permissions.js, demoAccounts.js, walkthrough.js, format.js
+│       ├── lib/             # api.js, permissions.js, walkthrough.js, format.js
 │       └── pages/           # LandingPage, LoginPage, QueuePage, ArtworkDetailPage, AuditTrailPage
 ├── data/                    # Read-only challenge pack inputs (rules.md, product_master.csv, artworks/)
 ├── output/                  # Generated check_results.csv
@@ -83,13 +84,16 @@ All 6 seeded accounts are defined in `backend/app/core/seed.py` (`SEED_USERS`) a
 ### Environment Variables
 Copy the placeholder templates (never commit `.env`):
 - Root `.env.example` → `.env`: `DATABASE_URL` (bare `postgres://` / `postgresql://` auto-normalized to `postgresql+psycopg://`), `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES`, `SEED_DEFAULT_PASSWORD`, `VISION_PRIMARY_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `STORAGE_BACKEND` (`local` | `r2` | `s3`), `S3_*` settings for R2/S3, and `CORS_ORIGINS`.
-- `frontend/.env.example` → `frontend/.env`: `VITE_API_BASE_URL`, `VITE_ENABLE_DEMO_LOGIN`, `VITE_DEMO_PASSWORD`, and optional `VITE_DEMO_VIDEO_URL`.
+- `frontend/.env.example` → `frontend/.env`: `VITE_API_BASE_URL` and optional `VITE_INTRO_VIDEO_URL`, `VITE_INTRO_VIDEO_DURATION`, `VITE_DEMO_VIDEO_URL`, `VITE_DEMO_VIDEO_DURATION`.
+
+Set all six `SEED_*_EMAIL` values and `SEED_DEFAULT_PASSWORD` to provision reviewer accounts. On an existing deployment, use the existing account addresses to preserve idempotent seeding. If reviewer configuration is incomplete, startup seeds products and leaves existing users unchanged; a fresh database will have no reviewer accounts until configuration is complete. Keep reviewer access details in the challenge portal. Compose requires an explicit `POSTGRES_PASSWORD`.
 
 ### Option A: Docker Compose (PostgreSQL + Backend)
 ```bash
 cp .env.example .env
-# Populate JWT_SECRET_KEY, SEED_DEFAULT_PASSWORD, and GEMINI_API_KEY (or OPENAI_API_KEY)
+# Populate database, JWT, reviewer seed settings, and one Vision provider key
 docker compose up --build
+
 curl http://localhost:8000/health
 ```
 
@@ -116,14 +120,16 @@ npm run dev
 
 ### Verification Commands
 ```bash
-# Backend pytest suite (unit + integration against auto-created packguard_test DB)
-backend\.venv\Scripts\python.exe -m pytest -v
+# From backend/, with the virtual environment active and local PostgreSQL running
+python -m pytest -v
 
 # Frontend production build + PWA manifest/SW generation
-cd frontend && npm run build
+# From frontend/
+npm run build
 
 # Regenerate output/check_results.csv (requires live GEMINI_API_KEY or OPENAI_API_KEY)
-cd backend && .venv\Scripts\python.exe -m app.checker.batch_evaluate
+# From backend/, with the virtual environment active
+python -m app.checker.batch_evaluate
 ```
 
 ## Key API Endpoints

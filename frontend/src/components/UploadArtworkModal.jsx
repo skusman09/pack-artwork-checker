@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { SelectMenu } from './ui/SelectMenu';
 import { useToast } from './ui/ToastProvider';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -41,6 +42,22 @@ export function UploadArtworkModal({
   const existingArtworkCode = existingArtwork?.artwork_code || '';
   const existingProductCode = existingArtwork?.product_code || '';
   const existingTitle = existingArtwork?.title || '';
+
+  const productOptions = useMemo(
+    () =>
+      products.map((p) => ({
+        value: p.product_code,
+        code: p.product_code,
+        label: p.product_name,
+        meta: [
+          p.net_quantity,
+          p.mrp_inr != null ? `₹${Number(p.mrp_inr)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+    [products],
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -86,7 +103,7 @@ export function UploadArtworkModal({
     if (!isOpen) return undefined;
 
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && !submitting) onClose();
+      if (event.key === 'Escape' && !event.defaultPrevented && !submitting) onClose();
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -247,29 +264,25 @@ export function UploadArtworkModal({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label
+                  id="upload-product-sku-label"
                   htmlFor="upload-product-sku"
                   className="block text-xs font-semibold text-ink-secondary"
                 >
                   Product SKU <span className="text-rose-600 dark:text-rose-400">*</span>
                 </label>
-                <select
+                <SelectMenu
                   id="upload-product-sku"
                   value={productCode}
-                  onChange={(e) => setProductCode(e.target.value)}
-                  disabled={loadingProducts || submitting}
-                  required
-                  className="mt-1 block w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10"
-                >
-                  {loadingProducts ? (
-                    <option value="">Loading products…</option>
-                  ) : (
-                    products.map((p) => (
-                      <option key={p.id} value={p.product_code}>
-                        {p.product_code} — {p.product_name} ({p.net_quantity}, ₹{Number(p.mrp_inr)})
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={setProductCode}
+                  options={productOptions}
+                  disabled={loadingProducts || submitting || productOptions.length === 0}
+                  placeholder={
+                    loadingProducts ? 'Loading products…' : 'No products available'
+                  }
+                  ariaLabelledBy="upload-product-sku-label"
+                  size="md"
+                  className="mt-1"
+                />
               </div>
 
               <div>

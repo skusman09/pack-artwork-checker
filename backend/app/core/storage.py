@@ -106,7 +106,7 @@ class SupabaseStorageAdapter(StorageAdapter):
 
 
 class S3StorageAdapter(StorageAdapter):
-    """Production-ready S3 / Cloudflare R2 adapter (uses boto3 with S3v4 signing)."""
+    """S3 / Cloudflare R2 adapter using boto3 with S3v4 signing."""
 
     def __init__(
         self,
