@@ -219,8 +219,8 @@ export function LandingPage() {
                   </div>
                   <p className="text-xs text-zinc-600 dark:text-ink-muted">
                     {WALKTHROUGH_VIDEOS.length > 1
-                      ? 'Start with the quick intro or jump straight into the full demo.'
-                      : 'Opens in a distraction-free theater view.'}
+                      ? 'Watch the short intro or the full product demo.'
+                      : 'Opens in a theater view.'}
                   </p>
                 </div>
               )}
