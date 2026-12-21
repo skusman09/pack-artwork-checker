@@ -11,7 +11,7 @@ Full-stack cosmetics packaging compliance checker, 5-gate sequential approval wo
 
 The backend serves OpenAPI documentation at `/docs` on the origin configured by `VITE_API_BASE_URL`.
 
-- **Optional Walkthrough Videos:** Set `VITE_INTRO_VIDEO_URL` (builder intro) and/or `VITE_DEMO_VIDEO_URL` (product demo) in the frontend environment to any YouTube, Loom, or direct `.mp4`/`.webm` URL (with optional `VITE_INTRO_VIDEO_DURATION` / `VITE_DEMO_VIDEO_DURATION` labels). PackGuard renders compact click-to-play facade cards opening a theater modal with an `Intro / Demo` switcher—never loading third-party YouTube iframes on page load. When unset, it renders a 3-step live evaluation preview linking into the workspace.
+- **Optional Walkthrough Videos:** Set `VITE_INTRO_VIDEO_URL` (intro) and/or `VITE_DEMO_VIDEO_URL` (product demo) in the frontend environment to any YouTube, Loom, or direct `.mp4`/`.webm` URL (with optional `VITE_INTRO_VIDEO_DURATION` / `VITE_DEMO_VIDEO_DURATION` labels). PackGuard renders compact click-to-play facade cards opening a theater modal with an `Intro / Demo` switcher—never loading third-party YouTube iframes on page load. When unset, it renders a 3-step live evaluation preview linking into the workspace.
 
 ## 5-Role Approval Workflow
 

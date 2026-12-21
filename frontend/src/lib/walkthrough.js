@@ -20,7 +20,7 @@ const VIDEO_PRESETS = Object.freeze({
     index: '01',
     badge: 'Intro',
     shortLabel: 'Intro',
-    title: 'Builder Intro',
+    title: 'Intro',
     description: 'Short introduction from the builder behind PackGuard.',
     ctaLabel: 'Watch intro',
     meta: 'Personal intro',
