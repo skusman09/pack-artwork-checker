@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronDown, Download, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +14,7 @@ import {
 import { RolePill } from './StatusPill';
 import { BrandMark } from './ui/BrandMark';
 import { ThemeToggle } from './ui/ThemeToggle';
+import { SkeletonText } from './ui/Skeleton';
 
 const MOBILE_NAV_LABELS = Object.freeze({
   [ROUTE_KEYS.QUEUE]: 'Queue',
@@ -245,7 +246,14 @@ export function AppLayout() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <Outlet />
+        <Suspense fallback={
+          <div role="status" aria-live="polite" className="space-y-4 py-4">
+            <span className="sr-only">Loading page</span>
+            <SkeletonText />
+          </div>
+        }>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

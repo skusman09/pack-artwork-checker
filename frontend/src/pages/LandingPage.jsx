@@ -18,6 +18,7 @@ import { WalkthroughPlayer } from '../components/WalkthroughPlayer';
 import { buildWalkthroughVideos } from '../lib/walkthrough';
 import { BrandMark } from '../components/ui/BrandMark';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
+import { preloadWorkspaceEntry } from '../lib/routeModules';
 
 const WALKTHROUGH_VIDEOS = buildWalkthroughVideos({
   introUrl: import.meta.env.VITE_INTRO_VIDEO_URL,
@@ -77,6 +78,7 @@ export function LandingPage() {
   const workspacePath = getDefaultHomePath();
   const primaryTo = user ? workspacePath : '/login';
   const topCtaLabel = user ? 'Workspace' : 'Sign In';
+  const preloadEntry = () => preloadWorkspaceEntry(Boolean(user));
 
   function handleSectionScroll(event, selector) {
     event.preventDefault();
@@ -122,6 +124,8 @@ export function LandingPage() {
             <ThemeToggle />
             <Link
               to={primaryTo}
+              onPointerEnter={preloadEntry}
+              onFocus={preloadEntry}
               className="group inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-zinc-300/90 bg-surface px-3.5 text-xs font-semibold whitespace-nowrap text-ink shadow-sm transition-colors hover:border-zinc-400 hover:bg-surface-muted sm:text-sm dark:border-line-strong dark:bg-surface-elevated/60 dark:shadow-none dark:hover:bg-surface-muted"
             >
               <span>{topCtaLabel}</span>
@@ -168,6 +172,8 @@ export function LandingPage() {
               <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
                 <Link
                   to={primaryTo}
+                  onPointerEnter={preloadEntry}
+                  onFocus={preloadEntry}
                   className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg shadow-sm transition-all hover:bg-accent-hover active:scale-[0.99] dark:shadow-card"
                 >
                   <span>Open Workspace</span>

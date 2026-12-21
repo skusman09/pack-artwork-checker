@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -8,10 +8,17 @@ import { AppLayout } from './components/AppLayout';
 import { RoleRoute } from './components/RoleRoute';
 import { ROUTE_KEYS, ROUTE_PERMISSIONS } from './lib/permissions';
 import { LandingPage } from './pages/LandingPage';
-import { LoginPage } from './pages/LoginPage';
-import { QueuePage } from './pages/QueuePage';
-import { ArtworkDetailPage } from './pages/ArtworkDetailPage';
-import { AuditTrailPage } from './pages/AuditTrailPage';
+import {
+  loadLoginPage,
+  loadQueuePage,
+  loadArtworkDetailPage,
+  loadAuditTrailPage,
+} from './lib/routeModules';
+
+const LoginPage = lazy(loadLoginPage);
+const QueuePage = lazy(loadQueuePage);
+const ArtworkDetailPage = lazy(loadArtworkDetailPage);
+const AuditTrailPage = lazy(loadAuditTrailPage);
 
 const COLD_START_HINT_DELAY_MS = 4000;
 
@@ -73,43 +80,45 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route
-                element={
-                  <RequireAuth>
-                    <AppLayout />
-                  </RequireAuth>
-                }
-              >
+            <Suspense fallback={<SessionBootSplash />}>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<LoginPage />} />
                 <Route
-                  path={ROUTE_PERMISSIONS[ROUTE_KEYS.QUEUE].path}
                   element={
-                    <RoleRoute routeKey={ROUTE_KEYS.QUEUE}>
-                      <QueuePage />
-                    </RoleRoute>
+                    <RequireAuth>
+                      <AppLayout />
+                    </RequireAuth>
                   }
-                />
-                <Route
-                  path={ROUTE_PERMISSIONS[ROUTE_KEYS.ARTWORK_DETAIL].path}
-                  element={
-                    <RoleRoute routeKey={ROUTE_KEYS.ARTWORK_DETAIL}>
-                      <ArtworkDetailPage />
-                    </RoleRoute>
-                  }
-                />
-                <Route
-                  path={ROUTE_PERMISSIONS[ROUTE_KEYS.AUDIT].path}
-                  element={
-                    <RoleRoute routeKey={ROUTE_KEYS.AUDIT}>
-                      <AuditTrailPage />
-                    </RoleRoute>
-                  }
-                />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+                >
+                  <Route
+                    path={ROUTE_PERMISSIONS[ROUTE_KEYS.QUEUE].path}
+                    element={
+                      <RoleRoute routeKey={ROUTE_KEYS.QUEUE}>
+                        <QueuePage />
+                      </RoleRoute>
+                    }
+                  />
+                  <Route
+                    path={ROUTE_PERMISSIONS[ROUTE_KEYS.ARTWORK_DETAIL].path}
+                    element={
+                      <RoleRoute routeKey={ROUTE_KEYS.ARTWORK_DETAIL}>
+                        <ArtworkDetailPage />
+                      </RoleRoute>
+                    }
+                  />
+                  <Route
+                    path={ROUTE_PERMISSIONS[ROUTE_KEYS.AUDIT].path}
+                    element={
+                      <RoleRoute routeKey={ROUTE_KEYS.AUDIT}>
+                        <AuditTrailPage />
+                      </RoleRoute>
+                    }
+                  />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
           </BrowserRouter>
         </AuthProvider>
       </ToastProvider>

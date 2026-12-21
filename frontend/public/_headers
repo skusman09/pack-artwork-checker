@@ -1,0 +1,15 @@
+# Vite fingerprints these assets; new releases receive new URLs.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Revalidate entry points so clients discover current asset hashes and PWA updates.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/registerSW.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
