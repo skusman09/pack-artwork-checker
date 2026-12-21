@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink, Loader2, X } from 'lucide-react';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
@@ -20,6 +20,12 @@ export function VideoTheaterModal({ videos, activeId, onSelect, onClose }) {
   const activeVideo = activeIndex >= 0 ? videos[activeIndex] : null;
   const isOpen = Boolean(activeVideo);
   const hasMultiple = Array.isArray(videos) && videos.length > 1;
+  const [isPlayerLoaded, setIsPlayerLoaded] = useState(false);
+
+  // Reset loading state when opening or switching between Intro and Full Demo.
+  useEffect(() => {
+    setIsPlayerLoaded(false);
+  }, [activeVideo?.id]);
 
   // Lock body scroll and save/restore trigger focus while the theater is open.
   useEffect(() => {
@@ -202,13 +208,28 @@ export function VideoTheaterModal({ videos, activeId, onSelect, onClose }) {
           </div>
         </div>
 
-        <div className="relative aspect-video w-full bg-black">
+        <div className="relative aspect-video w-full overflow-hidden bg-zinc-950">
+          {!isPlayerLoaded && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-zinc-950 text-zinc-400"
+            >
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em]">
+                Loading {activeVideo.providerLabel}
+              </span>
+            </div>
+          )}
+
           {media.type === 'iframe' ? (
             <iframe
               key={activeVideo.id}
               src={media.autoplaySrc}
               title={`PackGuard — ${activeVideo.title}`}
-              className="block h-full w-full border-0"
+              onLoad={() => setIsPlayerLoaded(true)}
+              className={`relative z-10 block h-full w-full border-0 transition-opacity duration-200 ${
+                isPlayerLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
@@ -220,7 +241,10 @@ export function VideoTheaterModal({ videos, activeId, onSelect, onClose }) {
               controls
               autoPlay
               playsInline
-              className="block h-full w-full object-contain"
+              onLoadedData={() => setIsPlayerLoaded(true)}
+              className={`relative z-10 block h-full w-full object-contain transition-opacity duration-200 ${
+                isPlayerLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
             >
               Your browser does not support embedded walkthrough playback.
             </video>
