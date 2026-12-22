@@ -20,21 +20,21 @@ const VIDEO_PRESETS = Object.freeze({
     index: '01',
     badge: 'Intro',
     shortLabel: 'Intro',
-    title: 'Intro',
-    description: 'Short introduction from the builder behind PackGuard.',
+    title: 'Quick Introduction',
+    description: 'Brief personal intro by Shaikh Mohammed Usman for the Pilgrim AI Intern Challenge (Track 03).',
     ctaLabel: 'Watch intro',
-    meta: 'Personal intro',
+    meta: 'Personal intro · Track 03',
   }),
   [VIDEO_KINDS.DEMO]: Object.freeze({
     id: VIDEO_KINDS.DEMO,
     index: '02',
-    badge: 'Demo',
+    badge: 'Live Demo',
     shortLabel: 'Demo',
-    title: 'Product Demo',
+    title: 'Live App Walkthrough',
     description:
-      'Artwork upload, rule 1.1–3.3 checks, v1 → v2 revisions, 5-step approval, and audit log verification.',
+      'AI vision/OCR extraction, Rules 1.1–3.3 checks, v1 → v2 revisions, 5-step approval, and SHA-256 audit verification.',
     ctaLabel: 'Watch demo',
-    meta: 'Rules 1.1–3.3 · SHA-256 · v1 → v2',
+    meta: 'AI Vision · Rules 1.1–3.3 · SHA-256',
   }),
 });
 
